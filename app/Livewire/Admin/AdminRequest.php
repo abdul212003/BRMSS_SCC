@@ -37,17 +37,21 @@ class AdminRequest extends Component
             ['quantity' => '', 'unit' => '', 'particulars' => '', 'unit_cost' => '', 'amount' => '']
         ];
 
-        
-        // Automatically fill user info
+       // Automatically fill user info
         $user = Auth::user();
         $this->email = $user->email;
         $this->requested_by = $user->name ?? $user->username ?? 'Unknown User';
-        $this->department = $user->department ?? 'N/A';
+        
+        // For admin, don't auto-fill department (let them select)
+        // For other users, use their department
+        if ($user->role !== 'admin') {
+            $this->department = $user->department ?? 'N/A';
+        }
     }
 
     public function render()
     {
-        if(Auth::user()->role=='admin' || Auth::user()->role == 'staff' || Auth::user()->role == 'dean')
+        if(Auth::user()->role=='admin' || Auth::user()->role == 'staff' || Auth::user()->role == 'dean' || Auth::user()->role == 'executive')
         {
             $getRequest = BudgetRequestModel::orderBy('request_id', 'desc')->get();
             return view('livewire.admin.admin-request', [
@@ -119,6 +123,7 @@ class AdminRequest extends Component
         $this->validate([
             'date' => 'required|date',
             'source_of_fund' => 'required|string',
+            'department' => 'required|string',
             'unit_head' => 'required|string',
             'division_head' => 'required|string',
             'payee' => 'required|string',
@@ -148,7 +153,8 @@ class AdminRequest extends Component
                 'total' => $this->total,
                 'transaction_type' => $this->transaction_type,
                 'transaction_purpose' => $this->transaction_purpose,
-                'status' => 'pending'
+                'status' => 'pending',
+                'items_json' => json_encode($this->items) // Store all items as JSON
             ]);
 
             // Create initial transaction history record
@@ -157,19 +163,36 @@ class AdminRequest extends Component
                 'department' => $this->department,
                 'requested_by' => $this->requested_by,
                 'payee' => $this->payee,
-                'particulars' => $this->items[0]['particulars'],
+                'particulars' => $this->formatParticulars($this->items),
+                'source_of_fund' => $this->source_of_fund,
+                'unit_head' => $this->unit_head,
+                'division_head' => $this->division_head,
+                'quantity' => $this->items[0]['quantity'],
+                'unit' => $this->items[0]['unit'],
+                'unit_cost' => $this->items[0]['unit_cost'],
                 'amount' => $this->items[0]['amount'],
                 'total' => $this->total,
                 'transaction_type' => $this->transaction_type,
                 'transaction_purpose' => $this->transaction_purpose,
                 'status' => 'pending', // Initial status
                 'date' => $this->date,
-                'notes' => 'Request submitted'
+                'notes' => 'Request submitted',
+                'items_json' => json_encode($this->items) // Store all items as JSON
             ]);
         });
 
         $this->resetForm();
         session()->flash('success', 'Request submitted successfully!');
+    }
+
+       // Format all items into a single string for particulars
+    private function formatParticulars($items)
+    {
+        $particulars = [];
+        foreach ($items as $index => $item) {
+            $particulars[] = ($index + 1) . '. ' . $item['particulars'] . ' (' . $item['quantity'] . ' ' . $item['unit'] . ' @ ' . number_format($item['unit_cost'], 2) . ')';
+        }
+        return implode('; ', $particulars);
     }
 
     // New method to update request status
@@ -181,20 +204,43 @@ class AdminRequest extends Component
             $oldStatus = $budgetRequest->status;
             $budgetRequest->update(['status' => $newStatus]);
 
+            // Get items from JSON or use default single item structure
+            $items = [];
+            if (!empty($budgetRequest->items_json)) {
+                $items = json_decode($budgetRequest->items_json, true);
+            } else {
+                // Fallback to single item structure
+                $items = [[
+                    'quantity' => $budgetRequest->quantity,
+                    'unit' => $budgetRequest->unit,
+                    'particulars' => $budgetRequest->particulars,
+                    'unit_cost' => $budgetRequest->unit_cost,
+                    'amount' => $budgetRequest->amount
+                ]];
+            }
+
+
             // Create a new transaction history record with the updated status
             TransactionHistoryModel::create([
                 'request_id' => $requestId,
                 'department' => $budgetRequest->department,
                 'requested_by' => $budgetRequest->requested_by,
                 'payee' => $budgetRequest->payee,
-                'particulars' => $budgetRequest->particulars,
+                'particulars' => $this->formatParticulars($items),
+                'source_of_fund' => $budgetRequest->source_of_fund,
+                'unit_head' => $budgetRequest->unit_head,
+                'division_head' => $budgetRequest->division_head,
+                'quantity' => $budgetRequest->quantity,
+                'unit' => $budgetRequest->unit,
+                'unit_cost' => $budgetRequest->unit_cost,
                 'amount' => $budgetRequest->amount,
                 'total' => $budgetRequest->total,
                 'transaction_type' => $budgetRequest->transaction_type,
                 'transaction_purpose' => $budgetRequest->transaction_purpose,
                 'status' => $newStatus, // Updated status
                 'date' => $budgetRequest->date,
-                'notes' => "Status changed from {$oldStatus} to {$newStatus}"
+                'notes' => "Status changed from {$oldStatus} to {$newStatus}",
+                'items_json' => json_encode($items)
             ]);
         });
 
@@ -209,13 +255,31 @@ class AdminRequest extends Component
             ->get();
     }
 
+     // Method to get items from JSON for a specific request
+    public function getRequestItems($requestId)
+    {
+        $budgetRequest = BudgetRequestModel::find($requestId);
+        if ($budgetRequest && !empty($budgetRequest->items_json)) {
+            return json_decode($budgetRequest->items_json, true);
+        }
+        
+        // Fallback to single item structure
+        return [[
+            'quantity' => $budgetRequest->quantity ?? '',
+            'unit' => $budgetRequest->unit ?? '',
+            'particulars' => $budgetRequest->particulars ?? '',
+            'unit_cost' => $budgetRequest->unit_cost ?? '',
+            'amount' => $budgetRequest->amount ?? ''
+        ]];
+    }
+
     private function resetForm()
     {
         $user = Auth::user();
 
         $this->date = '';
         $this->email = $user->email;
-        $this->department = $user->department ?? 'N/A';
+        $this->department = ($user->role == 'admin') ? '' : ($user->department ?? 'N/A');
         $this->requested_by = $user->name ?? $user->username ?? 'Unknown User';
         $this->source_of_fund = '';
         $this->unit_head = '';

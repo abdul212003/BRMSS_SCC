@@ -23,9 +23,6 @@
             <div class="row mb-2">
                 <div class="col-12 d-flex justify-content-end">
                     <div class="d-flex align-items-center">
-                        {{-- <small class="fw-bold me-2">No:</small> --}}
-                        {{-- <input disabled type="number" class="form-control form-control-sm" style="width: 150px;"> --}}
-                        {{-- ___________________ --}}
                     </div>
                 </div>
             </div>
@@ -82,16 +79,54 @@
                 <div class="col-md-6">
                     <div class="d-flex align-items-center">
                         <small class="fw-bold me-2">Department:</small>
-                        <input wire:model="department" type="text" class="form-control form-control-sm text-muted"
-                            style="width: 200px;" readonly>
+                        @if (Auth::user()->role == 'admin')
+                            <select wire:model="department" class="form-select form-select-sm" style="width: 200px;"
+                                required>
+                                <option value="">-- Select Department --</option>
+                                <option value="BFSU">BFSU</option>
+                                <option value="BOOKSTORE">BOOKSTORE</option>
+                                <option value="CAS">CAS</option>
+                                <option value="CBA">CBA</option>
+                                <option value="CCIS">CCIS</option>
+                                <option value="CECD">CECD</option>
+                                <option value="CMAHS">CMAHS</option>
+                                <option value="CSW">CSW</option>
+                                <option value="COA">COA</option>
+                                <option value="CTE">CTE</option>
+                                <option value="CTHEO">CTHEO</option>
+                                <option value="ETD">ETD</option>
+                                <option value="EXTENSION">EXTENSION</option>
+                                <option value="GSU">GSU</option>
+                                <option value="GTSU">GTSU</option>
+                                <option value="H-COURIER">H COURIER</option>
+                                <option value="HOUSING">HOUSING</option>
+                                <option value="HRDO">HRDO</option>
+                                <option value="HSU">HSU</option>
+                                <option value="ITSU">ITSU</option>
+                                <option value="JHS">JHS</option>
+                                <option value="NSTP">NSTP</option>
+                                <option value="OSAS">OSAS</option>
+                                <option value="PRES.OFFICE">PRES.OFFICE</option>
+                                <option value="RESEARCH">RESEARCH</option>
+                                <option value="S COLLEGIAN">SOUTHERN COLLEGIAN</option>
+                                <option value="SHS">SHS</option>
+                                <option value="SRSU">SRSU</option>
+                                <option value="TOURCH">TOURCH</option>
+                                <option value="TSU">TSU</option>
+                                <option value="VPAA">VPAA</option>
+                            </select>
+                        @else
+                            <input wire:model="department" type="text"
+                                class="form-control form-control-sm text-muted" style="width: 200px;" readonly>
+                        @endif
                     </div>
                 </div>
                 <div class="col-md-6">
                     <div class="d-flex align-items-center justify-content-md-end">
                         <small class="fw-bold me-2">Division Head:</small>
                         <input wire:model="division_head" type="text"
-                            class="form-control form-control-sm border-0 border-bottom rounded-0" style="width: 200px;"
-                            required>
+                            class="form-control form-control-sm border-0 border-bottom rounded-0"
+                            style="width: 200px;" required>
                     </div>
                 </div>
             </div>
@@ -216,7 +251,7 @@
             <div class="row mb-2">
                 <div class="col-12">
                     <div class="row text-center">
-                        @foreach ([['Wilma B. Chavez', 'Budget In-Charge', 'Checked by:'], ['Ferdinan Rivera', 'Accountant', 'Certified Correct'], ['Michael O. Calibayan', 'Treasurer', 'Recommending Approval'], ['Dr. Edwin T. Balaki', 'President', 'Approved']] as [$name, $position, $label])
+                        @foreach ([['Wilma B. Chavez', 'Budget In-Charge', 'Checked by:'], ['Ferdinand Rivera', 'Accountant', 'Certified Correct'], ['Michael O. Calibayan', 'Treasurer', 'Recommending Approval'], ['Dr. Edwin T. Balaki', 'President', 'Approved']] as [$name, $position, $label])
                             <div class="col-3">
                                 <small class="mb-0">{{ $label }}</small>
                                 <div class="border-bottom mx-auto mb-1 mt-2" style="width: 80%; height: 20px;"></div>

@@ -6,27 +6,16 @@ use Livewire\Component;
 use App\Models\BudgetModel;
 use App\Models\BudgetRequestModel;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Support\Facades\Auth;
 
 class CAS extends Component
 {
     public $department = 'CAS';
     public $school_year = '';
-    public $report_type = 'annual'; // 'monthly' or 'annual'
+    public $report_type = 'annual';
     public $report_month = '';
     public $report_year = '';
-    public $asset = 0;
-    public $office_supply = 0;
-    public $postage = 0;
-    public $printing = 0;
-    public $reservation = 0;
-    public $student_dev = 0;
-    public $faculty_dev = 0;
-    public $sem_training = 0;
-    public $institutional_mem = 0;
-    public $community_extension = 0;
-    public $total = 0;
 
-    // Add this to handle live changes
     protected $listeners = ['refreshComponent' => '$refresh'];
 
     public function mount()
@@ -40,18 +29,14 @@ class CAS extends Component
 
     public function updated($property)
     {
-        // Reset month when report type changes
         if ($property === 'report_type') {
             $this->report_month = '';
         }
         
-        // Reset filters when school year changes
         if ($property === 'school_year') {
-            // If a school year is selected, set report_year to the selected school year
             if ($this->school_year) {
                 $this->report_year = $this->school_year;
             } else {
-                // If no school year selected, use current school year format
                 $currentYear = date('Y');
                 $nextYear = $currentYear + 1;
                 $this->report_year = "{$currentYear}-{$nextYear}";
@@ -62,12 +47,20 @@ class CAS extends Component
 
     public function render()
     {
-        return view('livewire.department.c-a-s', [
+        if(Auth::user()->role == 'executive' || Auth::user()->role == 'admin')
+        {
+            return view('livewire.department.c-a-s', [
             'disbursements' => $this->getDisbursements(),
             'disbursementTotals' => $this->getDisbursementTotals(),
             'months' => $this->getMonths(),
             'years' => $this->getYears()
         ])->layout('layouts.admin');
+        }
+        else
+        {
+            abort(403);
+        }
+
     }
 
     public function getCASBudget()
@@ -113,29 +106,20 @@ class CAS extends Component
         ];
     }
 
-    /**
-     * Get approved requests (disbursements) for CAS department
-     */
     public function getDisbursements()
     {
         $query = BudgetRequestModel::where('department', 'CAS')
             ->where('status', 'approved');
 
-        if ($this->school_year) {
-            $query->where('school_year', $this->school_year);
-        }
-
         // Apply monthly filter if report type is monthly
         if ($this->report_type === 'monthly' && $this->report_month && $this->report_year) {
-            // Extract the starting year from the school year string (e.g., "2025-2026" -> 2025)
             $startYear = explode('-', $this->report_year)[0];
             $query->whereYear('date', $startYear)
-                ->whereMonth('date', $this->report_month);
+                  ->whereMonth('date', $this->report_month);
         }
 
-        // Apply annual filter if report type is annual and year is selected
+        // Apply annual filter if report type is annual
         if ($this->report_type === 'annual' && $this->report_year) {
-            // Extract the starting year from the school year string
             $startYear = explode('-', $this->report_year)[0];
             $query->whereYear('date', $startYear);
         }
@@ -143,9 +127,6 @@ class CAS extends Component
         return $query->orderBy('date', 'desc')->get();
     }
 
-    /**
-     * Calculate total disbursements per category
-     */
     public function getDisbursementTotals()
     {
         $disbursements = $this->getDisbursements();
@@ -190,9 +171,6 @@ class CAS extends Component
         return $totals;
     }
 
-    /**
-     * Calculate remaining balance per category
-     */
     public function getRemainingBalances()
     {
         $budget = $this->getCASBudget();
@@ -218,21 +196,6 @@ class CAS extends Component
         return number_format($amount, 2);
     }
 
-    public function calculateTotal()
-    {
-        $this->total = 
-            $this->asset +
-            $this->office_supply +
-            $this->postage +
-            $this->printing +
-            $this->reservation +
-            $this->student_dev +
-            $this->faculty_dev +
-            $this->sem_training +
-            $this->institutional_mem +
-            $this->community_extension;
-    }
-
     public function getSchoolYears()
     {
         return BudgetModel::where('department', 'CAS')
@@ -242,9 +205,6 @@ class CAS extends Component
             ->toArray();
     }
 
-    /**
-     * Get months for monthly report
-     */
     public function getMonths()
     {
         return [
@@ -263,15 +223,12 @@ class CAS extends Component
         ];
     }
 
-    /**
-     * Get years for reports - current year and all future years
-     */
     public function getYears()
     {
         $currentYear = date('Y');
         $years = [];
         
-        // Generate current school year and future school years in "2025-2026" format
+        // Generate current school year and future school years
         for ($i = 0; $i <= 200; $i++) {
             $startYear = $currentYear + $i;
             $endYear = $startYear + 1;
@@ -282,9 +239,6 @@ class CAS extends Component
         return $years;
     }
 
-    /**
-     * Generate PDF Report
-     */
     public function generatePDF()
     {
         $budget = $this->getCASBudget();
@@ -292,7 +246,6 @@ class CAS extends Component
         $disbursementTotals = $this->getDisbursementTotals();
         $remainingBalances = $this->getRemainingBalances();
 
-        // Determine report title and filename with school year
         if ($this->school_year) {
             if ($this->report_type === 'monthly') {
                 $monthName = $this->getMonths()[$this->report_month] ?? 'Unknown';
@@ -326,7 +279,7 @@ class CAS extends Component
             'months' => $this->getMonths(),
         ];
 
-        $pdf = Pdf::loadView('pdf.bfsu-budget-report', $data)
+        $pdf = Pdf::loadView('pdf.department-budget-report', $data)
                   ->setPaper('a4', 'landscape')
                   ->setOption('defaultFont', 'Arial');
 

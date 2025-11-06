@@ -103,8 +103,7 @@
         <!-- Section Divider -->
         <div class="section-divider"></div>
 
-        {{-- <div>
-
+        <div>
             <div class="row mb-4">
                 <div class="col-12">
                     <div class="d-flex align-items-center mb-3">
@@ -316,6 +315,15 @@
 
                     </a>
                 </div>
+
+                <div class="col-lg-2 col-md-3 col-sm-4 col-6">
+                    <a href="department.c-s-w"
+                        class="btn btn-outline-info d-flex flex-column align-items-center justify-content-center p-3 border-2 shadow-sm h-100 text-decoration-none">
+                        <i class="fas fa-handshake fa-lg mb-2"></i>
+                        <span class="fw-bold">CSW</span>
+
+                    </a>
+                </div>
             </div>
 
 
@@ -428,7 +436,7 @@
                     </a>
                 </div>
             </div>
-        </div> --}}
+        </div>
 
     </div>
 

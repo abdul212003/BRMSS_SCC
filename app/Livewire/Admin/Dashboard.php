@@ -10,10 +10,18 @@ class Dashboard extends Component
 {
     public function render()
     {
-        $getUser = User::where('role','user')->count();
-        $getBudgetRequest = BudgetRequestModel::where('status','pending')->count();
+        if(Auth::user()->role == 'admin')
+        {
+            $getUser = User::where('role','user')->count();
+            $getBudgetRequest = BudgetRequestModel::where('status','pending')->count();
         
-        return view('livewire.admin.dashboard',compact('getUser','getBudgetRequest'))->layout('layouts.admin');
+             return view('livewire.admin.dashboard',compact('getUser','getBudgetRequest'))->layout('layouts.admin');
+        }
+        else
+        {
+            abort(403);
+        }
+
     }
 }
 

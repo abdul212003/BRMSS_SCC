@@ -17,7 +17,7 @@ class ManageUser extends Component
 
     public function render()
     {
-        if (Auth::user()->role === 'admin')
+        if (Auth::user()->role == 'admin')
         {
              $getUser = User::all();
              return view('livewire.admin.manage-user', compact('getUser')) ->layout('layouts.admin');
@@ -42,6 +42,11 @@ class ManageUser extends Component
     {
         User::updateorcreate(['id'=>$this->user_id],['role'=>$this->role]);
         
+    }
+
+    public function delete($id)
+    {
+       User::findOrFail($id)->delete(); 
     }
 
     public function clear()

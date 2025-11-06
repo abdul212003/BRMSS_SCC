@@ -93,7 +93,7 @@
                     <table class="table table-bordered table-sm table-hover m-0">
                         <thead>
                             <tr class="table-primary text-center align-middle">
-                                <th colspan="3">Details</th>
+                                <th colspan="3"></th>
                                 <th>Asset/Furniture & Fixture</th>
                                 <th>Office/Instructional supplies</th>
                                 <th>Postage & Communication</th>
@@ -101,7 +101,7 @@
                                 <th>Representation</th>
                                 <th>Student Development</th>
                                 <th>Faculty Development</th>
-                                <th>SEM & Training</th>
+                                <th>Sem & Training</th>
                                 <th>Institutional Membership</th>
                                 <th>Community Extension</th>
                                 <th>Total</th>
@@ -125,7 +125,7 @@
 
                             <tr class="table-warning text-center align-middle fw-bold">
                                 <th colspan="3">Less Disbursement</th>
-                                <td class="text-end">₱{{ $this->formatCurrency($disbursementTotals['asset']) }}</td>
+                                {{-- <td class="text-end">₱{{ $this->formatCurrency($disbursementTotals['asset']) }}</td>
                                 <td class="text-end">₱{{ $this->formatCurrency($disbursementTotals['office_supply']) }}
                                 </td>
                                 <td class="text-end">₱{{ $this->formatCurrency($disbursementTotals['postage']) }}</td>
@@ -143,7 +143,7 @@
                                 <td class="text-end">
                                     ₱{{ $this->formatCurrency($disbursementTotals['community_extension']) }}</td>
                                 <td class="text-end fw-bold bg-warning">
-                                    ₱{{ $this->formatCurrency($disbursementTotals['total']) }}</td>
+                                    ₱{{ $this->formatCurrency($disbursementTotals['total']) }}</td> --}}
                             </tr>
 
                             <tr class="table-info text-center align-middle">

@@ -80,7 +80,7 @@
                     <table class="table table-bordered table-sm m-0">
                         <thead>
                             <tr class="table-info text-center">
-                                <th colspan="3">Details</th>
+                                <th colspan="3"></th>
                                 <th>Asset/Furniture & Fixture</th>
                                 <th>Office/Instructional supplies</th>
                                 <th>Postage & Communication</th>
@@ -88,7 +88,7 @@
                                 <th>Representation</th>
                                 <th>Student Development</th>
                                 <th>Faculty Development</th>
-                                <th>SEM & Training</th>
+                                <th>Sem & Training</th>
                                 <th>Institutional Membership</th>
                                 <th>Community Extension</th>
                                 <th>Total</th>
@@ -124,7 +124,7 @@
                             </tr>
                             <tr class="table-info text-center">
                                 <th colspan="3">Less Disbursement</th>
-                                @php $disbursementTotals = $this->getDisbursementTotals(); @endphp
+                                {{-- @php $disbursementTotals = $this->getDisbursementTotals(); @endphp
                                 <td class="text-end">{{ $this->formatCurrency($disbursementTotals['asset']) }}</td>
                                 <td class="text-end">{{ $this->formatCurrency($disbursementTotals['office_supply']) }}
                                 </td>
@@ -143,7 +143,7 @@
                                 <td class="text-end">
                                     {{ $this->formatCurrency($disbursementTotals['community_extension']) }}</td>
                                 <td class="text-end fw-bold">{{ $this->formatCurrency($disbursementTotals['total']) }}
-                                </td>
+                                </td> --}}
                             </tr>
                             <tr class="table-info text-center">
                                 <th>No.</th>

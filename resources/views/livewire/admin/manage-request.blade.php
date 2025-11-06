@@ -13,7 +13,6 @@
                 </div>
             @endif
 
-            <!-- Add Error Message Display -->
             @if (session('error'))
                 <div class="alert alert-danger alert-dismissible fade show m-3" role="alert">
                     {{ session('error') }}
@@ -21,33 +20,147 @@
                 </div>
             @endif
 
+            <!-- Search and Filter Section -->
+            <div class="p-3 border-bottom">
+                <div class="row g-3">
+                    <!-- Search Input -->
+                    <div class="col-md-4">
+                        <div class="input-group">
+                            <span class="input-group-text bg-light border-end-0">
+                                <i class="fas fa-search text-muted"></i>
+                            </span>
+                            <input type="text" wire:model.live="search" class="form-control border-start-0"
+                                placeholder="Search requests, particulars, department...">
+                            @if ($search)
+                                <button wire:click="clearSearch" class="btn btn-outline-secondary" type="button">
+                                    <i class="fas fa-times"></i>
+                                </button>
+                            @endif
+                        </div>
+                    </div>
+
+                    <!-- Status Filter -->
+                    <div class="col-md-2">
+                        <select wire:model.live="statusFilter" class="form-select">
+                            <option value="">All Status</option>
+                            <option value="pending">Pending</option>
+                            <option value="approved">Approved</option>
+                            <option value="rejected">Rejected</option>
+                        </select>
+                    </div>
+
+                    <!-- Department Filter -->
+                    <div class="col-md-3">
+                        <select wire:model.live="departmentFilter" class="form-select">
+                            <option value="">All Departments</option>
+                            @foreach ($this->departments as $dept)
+                                <option value="{{ $dept }}">{{ $dept }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                    <!-- Date Range Filter -->
+                    <div class="col-md-3">
+                        <select wire:model.live="dateRangeFilter" class="form-select">
+                            <option value="">All Dates</option>
+                            <option value="today">Today</option>
+                            <option value="yesterday">Yesterday</option>
+                            <option value="this_week">This Week</option>
+                            <option value="last_week">Last Week</option>
+                            <option value="this_month">This Month</option>
+                            <option value="last_month">Last Month</option>
+                            <option value="custom">Custom Range</option>
+                        </select>
+                    </div>
+
+                    <!-- Custom Date Range (shown only when custom is selected) -->
+                    @if ($dateRangeFilter === 'custom')
+                        <div class="col-md-6">
+                            <div class="row g-2">
+                                <div class="col-md-6">
+                                    <label class="form-label small">From Date</label>
+                                    <input type="date" wire:model.live="startDate" class="form-control"
+                                        max="{{ now()->format('Y-m-d') }}">
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small">To Date</label>
+                                    <input type="date" wire:model.live="endDate" class="form-control"
+                                        max="{{ now()->format('Y-m-d') }}">
+                                </div>
+                            </div>
+                        </div>
+                    @endif
+
+                    <!-- Clear Filters Button -->
+                    @if ($this->hasActiveFilters)
+                        <div class="col-md-12">
+                            <button wire:click="clearAllFilters" class="btn btn-outline-secondary btn-sm">
+                                <i class="fas fa-times me-1"></i>Clear All Filters
+                            </button>
+                            <small class="text-muted ms-2">
+                                Showing {{ $requests->total() }} result(s)
+                            </small>
+                        </div>
+                    @endif
+                </div>
+            </div>
+
             <div class="table-responsive">
                 <table class="table table-bordered table-hover mb-0 align-middle">
                     <thead class="table-light text-center">
                         <tr>
-                            <th>Request No.</th>
-                            <th>Date</th>
+                            <th wire:click="sortBy('request_id')" style="cursor: pointer;">
+                                Request No.
+                                @if ($sortField === 'request_id')
+                                    <i class="fas fa-sort-{{ $sortDirection === 'asc' ? 'up' : 'down' }} ms-1"></i>
+                                @else
+                                    <i class="fas fa-sort text-muted ms-1"></i>
+                                @endif
+                            </th>
+                            <th wire:click="sortBy('date')" style="cursor: pointer;">
+                                Date
+                                @if ($sortField === 'date')
+                                    <i class="fas fa-sort-{{ $sortDirection === 'asc' ? 'up' : 'down' }} ms-1"></i>
+                                @else
+                                    <i class="fas fa-sort text-muted ms-1"></i>
+                                @endif
+                            </th>
                             <th>Request Party</th>
                             <th>Department</th>
                             <th>Quantity</th>
                             <th>Particulars</th>
                             <th>Source of Fund</th>
-                            <th>Amount</th>
+                            <th wire:click="sortBy('total')" style="cursor: pointer;">
+                                Amount
+                                @if ($sortField === 'total')
+                                    <i class="fas fa-sort-{{ $sortDirection === 'asc' ? 'up' : 'down' }} ms-1"></i>
+                                @else
+                                    <i class="fas fa-sort text-muted ms-1"></i>
+                                @endif
+                            </th>
                             <th>Status</th>
                             <th>Action</th>
                         </tr>
                     </thead>
                     <tbody class="text-center">
-                        @foreach ($requests as $request)
+                        @forelse ($requests as $request)
                             <tr>
-                                <td>{{ $request->request_id }}</td>
+                                <td class="fw-bold">{{ $request->request_id }}</td>
                                 <td>{{ \Carbon\Carbon::parse($request->date)->format('M d, Y') }}</td>
                                 <td>{{ $request->requested_by }}</td>
-                                <td>{{ $request->department }}</td>
+                                <td>
+                                    <span class="badge bg-light text-dark">{{ $request->department }}</span>
+                                </td>
                                 <td>{{ $request->quantity }}</td>
-                                <td>{{ $request->particulars }}</td>
-                                <td>{{ $request->source_of_fund }}</td>
-                                <td>₱ {{ number_format($request->total, 2) }}</td>
+                                <td>
+                                    <span title="{{ $request->particulars }}">
+                                        {{ Str::limit($request->particulars, 30) }}
+                                    </span>
+                                </td>
+                                <td>
+                                    <small class="text-muted">{{ $request->source_of_fund }}</small>
+                                </td>
+                                <td class="fw-bold">₱ {{ number_format($request->total, 2) }}</td>
                                 <td>
                                     <span
                                         class="badge 
@@ -63,7 +176,6 @@
                                         </small>
                                     @endif
                                 </td>
-
                                 <td>
                                     <div class="d-flex justify-content-center gap-2">
                                         <button wire:click="viewRequest({{ $request->request_id }})"
@@ -91,10 +203,32 @@
                                     </div>
                                 </td>
                             </tr>
-                        @endforeach
+                        @empty
+                            <tr>
+                                <td colspan="10" class="text-center py-4">
+                                    <div class="text-muted">
+                                        <i class="fas fa-inbox fa-2x mb-3"></i>
+                                        <p>No requests found matching your criteria.</p>
+                                        @if ($this->hasActiveFilters)
+                                            <button wire:click="clearAllFilters" class="btn btn-primary btn-sm">
+                                                Clear Filters
+                                            </button>
+                                        @endif
+                                    </div>
+                                </td>
+                            </tr>
+                        @endforelse
                     </tbody>
                 </table>
-                {{ $requests->links() }}
+
+                <!-- Pagination with Results Info -->
+                <div class="d-flex justify-content-between align-items-center p-3">
+                    <div class="text-muted small">
+                        Showing {{ $requests->firstItem() ?? 0 }} to {{ $requests->lastItem() ?? 0 }}
+                        of {{ $requests->total() }} results
+                    </div>
+                    {{ $requests->links() }}
+                </div>
             </div>
         </div>
     </div>

@@ -35,8 +35,8 @@
 
                     <select wire:model.live="report_year" class="form-select form-select-sm me-2" style="width: 100px;">
                         <option value="">Year</option>
-                        @foreach ($years as $startYear => $schoolYearString)
-                            <option value="{{ $startYear }}">{{ $schoolYearString }}</option>
+                        @foreach ($years as $schoolYearString)
+                            <option value="{{ $schoolYearString }}">{{ $schoolYearString }}</option>
                         @endforeach
                     </select>
 
@@ -54,7 +54,7 @@
                     <div class="alert alert-info mb-3">
                         <strong>Report:</strong>
                         @if ($report_type === 'monthly' && $report_month)
-                            CAS Budget Report - {{ $months[$report_month] }} {{ $years[$report_year] ?? $report_year }}
+                            CAS Budget Report - {{ $months[$report_month] }} {{ $report_year }}
                             @if ($school_year)
                                 (School Year: {{ $school_year }})
                             @endif
@@ -62,7 +62,7 @@
                             @if ($school_year)
                                 CAS Annual Budget Report - School Year {{ $school_year }}
                             @else
-                                CAS Annual Budget Report - Year {{ $years[$report_year] ?? $report_year }}
+                                CAS Annual Budget Report - Year {{ $report_year }}
                             @endif
                         @endif
                     </div>
@@ -80,7 +80,7 @@
                     <table class="table table-bordered table-sm m-0">
                         <thead>
                             <tr class="table-info text-center">
-                                <th colspan="3">Details</th>
+                                <th colspan="3"></th>
                                 <th>Asset/Furniture & Fixture</th>
                                 <th>Office/Instructional supplies</th>
                                 <th>Postage & Communication</th>
@@ -88,7 +88,7 @@
                                 <th>Representation</th>
                                 <th>Student Development</th>
                                 <th>Faculty Development</th>
-                                <th>SEM & Training</th>
+                                <th>Sem & Training</th>
                                 <th>Institutional Membership</th>
                                 <th>Community Extension</th>
                                 <th>Total</th>
@@ -120,7 +120,7 @@
                             </tr>
                             <tr class="table-info text-center">
                                 <th colspan="3">Less Disbursement</th>
-                                @php $disbursementTotals = $this->getDisbursementTotals(); @endphp
+                                {{-- @php $disbursementTotals = $this->getDisbursementTotals(); @endphp
                                 <td class="text-end">{{ $this->formatCurrency($disbursementTotals['asset']) }}</td>
                                 <td class="text-end">{{ $this->formatCurrency($disbursementTotals['office_supply']) }}
                                 </td>
@@ -139,7 +139,7 @@
                                 <td class="text-end">
                                     {{ $this->formatCurrency($disbursementTotals['community_extension']) }}</td>
                                 <td class="text-end fw-bold">{{ $this->formatCurrency($disbursementTotals['total']) }}
-                                </td>
+                                </td> --}}
                             </tr>
                             <tr class="table-info text-center">
                                 <th>No.</th>

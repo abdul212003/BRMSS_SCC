@@ -64,6 +64,7 @@
                         <div>
                             <select wire:model.live="selectedDepartment"
                                 class="form-select form-select-sm d-inline-block w-auto">
+                                <option value="">-- Select Department --</option>
                                 <option value="all">All Departments</option>
                                 @foreach ($departments as $dept)
                                     <option value="{{ $dept }}">{{ $dept }}</option>
@@ -71,6 +72,7 @@
                             </select>
                             <select wire:model.live="selectedYear"
                                 class="form-select form-select-sm d-inline-block w-auto ms-2">
+                                <option value="">-- Select Year --</option>
                                 @foreach ($schoolYears as $year)
                                     <option value="{{ $year }}">{{ $year }}</option>
                                 @endforeach

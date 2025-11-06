@@ -59,6 +59,7 @@
                             <!-- Approved Budget Row -->
                             @php
                                 $allDepartments = [
+                                    'CSW',
                                     'OSAS',
                                     'HSU',
                                     'GTSU',
@@ -120,6 +121,7 @@
                             <!-- Academic Division -->
                             @php
                                 $academicDepts = [
+                                    'CSW',
                                     'OSAS',
                                     'HSU',
                                     'GTSU',
@@ -465,7 +467,7 @@
                                     min="0">
                             </div>
                             <div class="col-md-4">
-                                <label class="form-label fw-semibold">SEM & Training</label>
+                                <label class="form-label fw-semibold">Sem & Training</label>
                                 <input type="number" class="form-control" wire:model="sem_training" step="0.01"
                                     min="0">
                             </div>

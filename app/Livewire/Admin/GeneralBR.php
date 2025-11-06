@@ -20,12 +20,7 @@ class GeneralBR extends Component
     public $showModal = false;
     public $isEditMode = false;
 
-    // Properties for balance calculation
-    public $overall_budget = 0;
-    public $allocated_budget = 0;
-    public $remaining_budget = 0;
-
-    // Approved budget totals (these should come from your approved budget source)
+    // Approved budget totals
     public $approvedTotals = [
         'set_budget' => 0,
         'asset' => 0,
@@ -44,13 +39,11 @@ class GeneralBR extends Component
     public function mount()
     {
         $this->loadBudgets();
-        // $this->calculateOverallBalance();
-        $this->loadApprovedBudget(); // Load approved budget totals
+        $this->loadApprovedBudget();
     }
 
     public function loadApprovedBudget()
     {
-        // Calculate approved budget as the sum of ALL budgets across all school years
         $this->approvedTotals = [
             'set_budget' => BudgetModel::sum('total'),
             'asset' => BudgetModel::sum('asset'),
@@ -70,21 +63,7 @@ class GeneralBR extends Component
     public function loadBudgets()
     {
         $this->budgets = BudgetModel::all()->keyBy('department')->toArray();
-        // $this->calculateOverallBalance();
     }
-
-    // public function calculateOverallBalance()
-    // {
-    //     // Calculate total allocated budget from all departments
-    //     $this->allocated_budget = BudgetModel::sum('total');
-        
-    //     // Calculate overall budget from sum of all category totals
-    //     // This should use your approved budget, not the sum of allocated categories
-    //     $this->overall_budget = $this->approvedTotals['total'];
-        
-    //     // Calculate remaining budget
-    //     $this->remaining_budget = $this->overall_budget - $this->allocated_budget;
-    // }
 
     public function openSetBudgetModal()
     {
@@ -105,17 +84,17 @@ class GeneralBR extends Component
         $this->school_year = '';
         $this->original_department = '';
         $this->original_school_year = '';
-        $this->asset = null;
-        $this->office_supply = null;
-        $this->postage = null;
-        $this->printing = null;
-        $this->reservation = null;
-        $this->student_dev = null;
-        $this->faculty_dev = null;
-        $this->sem_training = null;
-        $this->institutional_mem = null;
-        $this->community_extension = null;
-        $this->total = null;
+        $this->asset = 0;
+        $this->office_supply = 0;
+        $this->postage = 0;
+        $this->printing = 0;
+        $this->reservation = 0;
+        $this->student_dev = 0;
+        $this->faculty_dev = 0;
+        $this->sem_training = 0;
+        $this->institutional_mem = 0;
+        $this->community_extension = 0;
+        $this->total = 0;
     }
 
     public function updated($property)
@@ -169,41 +148,53 @@ class GeneralBR extends Component
             ->first();
 
         if ($existingBudget) {
-            session()->flash('error', 'A budget for this department and school year already exists!');
-            return;
+            // UPDATE EXISTING BUDGET instead of creating new one
+            $oldValues = $existingBudget->toArray();
+
+            $existingBudget->update([
+                'asset' => $this->asset ?? 0,
+                'office_supply' => $this->office_supply ?? 0,
+                'postage' => $this->postage ?? 0,
+                'printing' => $this->printing ?? 0,
+                'reservation' => $this->reservation ?? 0,
+                'student_dev' => $this->student_dev ?? 0,
+                'faculty_dev' => $this->faculty_dev ?? 0,
+                'sem_training' => $this->sem_training ?? 0,
+                'institutional_mem' => $this->institutional_mem ?? 0,
+                'community_extension' => $this->community_extension ?? 0,
+                'total' => $this->total ?? 0,
+            ]);
+
+            // Update budget history for UPDATE
+            $this->updateBudgetHistory('update', $oldValues);
+
+            session()->flash('message', 'Budget updated successfully!');
+        } else {
+            // Create new budget only if it doesn't exist
+            $budget = BudgetModel::create([
+                'department' => $this->department,
+                'school_year' => $this->school_year,
+                'asset' => $this->asset ?? 0,
+                'office_supply' => $this->office_supply ?? 0,
+                'postage' => $this->postage ?? 0,
+                'printing' => $this->printing ?? 0,
+                'reservation' => $this->reservation ?? 0,
+                'student_dev' => $this->student_dev ?? 0,
+                'faculty_dev' => $this->faculty_dev ?? 0,
+                'sem_training' => $this->sem_training ?? 0,
+                'institutional_mem' => $this->institutional_mem ?? 0,
+                'community_extension' => $this->community_extension ?? 0,
+                'total' => $this->total ?? 0,
+            ]);
+
+            // Update budget history for CREATE
+            $this->updateBudgetHistory('create');
+
+            session()->flash('message', 'Budget created successfully!');
         }
 
-        // Check if total allocated budget exceeds overall approved budget
-        $currentAllocated = BudgetModel::sum('total');
-        $newTotalAllocated = $currentAllocated + $this->total;
-        
-        // if ($newTotalAllocated > $this->approvedTotals['total']) {
-        //     session()->flash('error', 'Total allocated budget would exceed the overall approved budget!');
-        //     return;
-        // }
-
-        // Create new budget
-        BudgetModel::create([
-            'department' => $this->department,
-            'school_year' => $this->school_year,
-            'asset' => $this->asset ?? 0,
-            'office_supply' => $this->office_supply ?? 0,
-            'postage' => $this->postage ?? 0,
-            'printing' => $this->printing ?? 0,
-            'reservation' => $this->reservation ?? 0,
-            'student_dev' => $this->student_dev ?? 0,
-            'faculty_dev' => $this->faculty_dev ?? 0,
-            'sem_training' => $this->sem_training ?? 0,
-            'institutional_mem' => $this->institutional_mem ?? 0,
-            'community_extension' => $this->community_extension ?? 0,
-            'total' => $this->total ?? 0,
-        ]);
-
-        // Update budget history
-        $this->updateBudgetHistory();
-
-        session()->flash('message', 'Budget created successfully!');
         $this->loadBudgets();
+        $this->loadApprovedBudget();
         $this->closeModal();
     }
 
@@ -227,8 +218,8 @@ class GeneralBR extends Component
         $this->calculateTotal();
 
         // Find the budget using original values
-        $budget = BudgetModel::where('department', $this->original_department ?? $this->department)
-            ->where('school_year', $this->original_school_year ?? $this->school_year)
+        $budget = BudgetModel::where('department', $this->original_department)
+            ->where('school_year', $this->original_school_year)
             ->first();
 
         if (!$budget) {
@@ -236,27 +227,8 @@ class GeneralBR extends Component
             return;
         }
 
-        // Check if department/school_year combination already exists (for another record)
-        if ($this->department !== $this->original_department || $this->school_year !== $this->original_school_year) {
-            $existing = BudgetModel::where('department', $this->department)
-                ->where('school_year', $this->school_year)
-                ->first();
-
-            if ($existing) {
-                session()->flash('error', 'A budget for this department and school year already exists!');
-                return;
-            }
-        }
-
-        // Check if total allocated budget exceeds overall approved budget
-        $currentAllocated = BudgetModel::sum('total');
-        $currentBudgetTotal = $budget->total;
-        $newTotalAllocated = $currentAllocated - $currentBudgetTotal + $this->total;
-        
-        if ($newTotalAllocated > $this->approvedTotals['total']) {
-            session()->flash('error', 'Total allocated budget would exceed the overall approved budget!');
-            return;
-        }
+        // Store old values for history before updating
+        $oldValues = $budget->toArray();
 
         $budget->update([
             'department' => $this->department,
@@ -274,17 +246,19 @@ class GeneralBR extends Component
             'total' => $this->total ?? 0,
         ]);
 
-        // Update budget history
-        $this->updateBudgetHistory();
+        // Update budget history for UPDATE
+        $this->updateBudgetHistory('update', $oldValues);
 
         session()->flash('message', 'Budget updated successfully!');
         $this->loadBudgets();
+        $this->loadApprovedBudget();
         $this->closeModal();
     }
 
-    private function updateBudgetHistory()
+    private function updateBudgetHistory($action = 'create', $oldValues = [])
     {
         $historyData = [
+            'department' => $this->department,
             'school_year' => $this->school_year,
             'asset' => $this->asset ?? 0,
             'office_supply' => $this->office_supply ?? 0,
@@ -297,14 +271,27 @@ class GeneralBR extends Component
             'institutional_mem' => $this->institutional_mem ?? 0,
             'community_extension' => $this->community_extension ?? 0,
             'total' => $this->total ?? 0,
+            'action_type' => $action,
+            'changed_by' => Auth::id(),
+            'changed_at' => now(),
         ];
 
-        $history = BudgetHistoriesModel::where('department', $this->department)->first();
+        // For updates, store the old values
+        if ($action === 'update' && !empty($oldValues)) {
+            $historyData['previous_values'] = json_encode($oldValues);
+        }
+
+        // Find existing history record and UPDATE it instead of creating new one
+        $history = BudgetHistoriesModel::where('department', $this->department)
+            ->where('school_year', $this->school_year)
+            ->first();
 
         if ($history) {
+            // Update existing record
             $history->update($historyData);
         } else {
-            BudgetHistoriesModel::create(array_merge(['department' => $this->department], $historyData));
+            // Create new record only if it doesn't exist
+            BudgetHistoriesModel::create($historyData);
         }
     }
 
@@ -315,7 +302,20 @@ class GeneralBR extends Component
             ->first();
 
         if ($budget) {
-            $this->fill($budget->toArray());
+            $this->department = $budget->department;
+            $this->school_year = $budget->school_year;
+            $this->asset = $budget->asset;
+            $this->office_supply = $budget->office_supply;
+            $this->postage = $budget->postage;
+            $this->printing = $budget->printing;
+            $this->reservation = $budget->reservation;
+            $this->student_dev = $budget->student_dev;
+            $this->faculty_dev = $budget->faculty_dev;
+            $this->sem_training = $budget->sem_training;
+            $this->institutional_mem = $budget->institutional_mem;
+            $this->community_extension = $budget->community_extension;
+            $this->total = $budget->total;
+            
             $this->isEditMode = true;
             $this->showModal = true;
             
@@ -374,46 +374,18 @@ class GeneralBR extends Component
         return $totals;
     }
 
-    // Calculate balance based on approved budget minus allocated amounts
-    public function calculateBalanceTotals()
-    {
-        // Get actual allocated amounts from database
-        $allocatedAmounts = [
-            'set_budget' => BudgetModel::sum('total'),
-            'asset' => BudgetModel::sum('asset'),
-            'office' => BudgetModel::sum('office_supply'),
-            'postage' => BudgetModel::sum('postage'),
-            'printing' => BudgetModel::sum('printing'),
-            'representation' => BudgetModel::sum('reservation'),
-            'student' => BudgetModel::sum('student_dev'),
-            'faculty' => BudgetModel::sum('faculty_dev'),
-            'sem' => BudgetModel::sum('sem_training'),
-            'institutional' => BudgetModel::sum('institutional_mem'),
-            'community' => BudgetModel::sum('community_extension'),
-            'total' => BudgetModel::sum('total')
-        ];
-
-        // Calculate balance (approved - allocated)
-        $balance = [];
-        foreach ($this->approvedTotals as $key => $approved) {
-            $allocated = $allocatedAmounts[$key] ?? 0;
-            $balance[$key] = $approved - $allocated;
-        }
-
-        return $balance;
-    }
-
     public function clearTable()
     {
         BudgetModel::query()->delete();
-        BudgetHistoriesModel::query()->delete();
+        // Don't delete budget histories when clearing the table
         $this->loadBudgets();
+        $this->loadApprovedBudget();
         session()->flash('message', 'Budget table has been cleared successfully.');
     }
 
     public function render()
     {
-        if (Auth::user()->role === 'admin') {             
+        if (Auth::user()->role == 'admin') {             
             return view('livewire.admin.general-b-r')->layout('layouts.admin');
         } else {
             abort(403);

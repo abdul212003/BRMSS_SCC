@@ -17,12 +17,23 @@ class TransactionHistoryModel extends Model
         'requested_by',
         'payee',
         'particulars',
+        'source_of_fund',
+        'unit_head',
+        'division_head',
+        'quantity',
+        'unit',
+        'unit_cost',
         'amount',
         'total',
         'transaction_type',
         'transaction_purpose',
         'status',
-        'date'
+        'date',
+        'items_json'
+    ];
+
+    protected $casts = [
+        'items_json' => 'array'
     ];
 
      public function budgetRequest()

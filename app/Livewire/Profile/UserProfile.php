@@ -151,6 +151,13 @@ class UserProfile extends Component
 
     public function render()
     {
-        return view('livewire.profile.user-profile')->layout('layouts.admin');
+        if(Auth::user()->role == 'staff' || Auth::user()->role == 'dean' || Auth::user()->role == 'admin' || Auth::user()->role == 'executive')
+        {
+                return view('livewire.profile.user-profile')->layout('layouts.admin');
+        }
+        else
+        {
+            abort(403);
+        }
     }
 }

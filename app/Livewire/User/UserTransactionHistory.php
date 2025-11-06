@@ -18,7 +18,7 @@ class UserTransactionHistory extends Component
 
     public function render()
     {
-        if(Auth::user()->role=='admin' || Auth::user()->role=='staff' || Auth::user()->role=='dean')
+        if(Auth::user()->role=='admin' || Auth::user()->role=='staff' || Auth::user()->role=='dean' || Auth::user()->role == 'executive')
         {
             // Get user's department
             $userDepartment = Auth::user()->department;
@@ -70,5 +70,39 @@ class UserTransactionHistory extends Component
     {
         $this->showPrintModal = false;
         $this->selectedTransaction = null;
+    }
+
+    /**
+     * Get formatted items for display
+     */
+    public function getFormattedItems($transaction)
+    {
+        // Check if we have items_json with multiple items
+        if (!empty($transaction->items_json)) {
+            $items = json_decode($transaction->items_json, true);
+            if (is_array($items) && count($items) > 0) {
+                return $items;
+            }
+        }
+        
+        // Fallback to single item structure
+        return [[
+            'quantity' => $transaction->quantity,
+            'unit' => $transaction->unit,
+            'particulars' => $transaction->particulars,
+            'unit_cost' => $transaction->unit_cost,
+            'amount' => $transaction->amount
+        ]];
+    }
+
+    /**
+     * Calculate total from items
+     */
+    public function calculateItemsTotal($items)
+    {
+        if (is_array($items)) {
+            return array_sum(array_column($items, 'amount'));
+        }
+        return 0;
     }
 }

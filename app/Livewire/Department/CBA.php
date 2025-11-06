@@ -6,27 +6,17 @@ use Livewire\Component;
 use App\Models\BudgetModel;
 use App\Models\BudgetRequestModel;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Auth;
 
 class CBA extends Component
 {
     public $department = 'CBA';
     public $school_year = '';
-    public $report_type = 'annual'; // 'monthly' or 'annual'
+    public $report_type = 'annual';
     public $report_month = '';
     public $report_year = '';
-    public $asset = 0;
-    public $office_supply = 0;
-    public $postage = 0;
-    public $printing = 0;
-    public $reservation = 0;
-    public $student_dev = 0;
-    public $faculty_dev = 0;
-    public $sem_training = 0;
-    public $institutional_mem = 0;
-    public $community_extension = 0;
-    public $total = 0;
 
-    // Add this to handle live changes
     protected $listeners = ['refreshComponent' => '$refresh'];
 
     public function mount()
@@ -62,12 +52,22 @@ class CBA extends Component
 
     public function render()
     {
-        return view('livewire.department.c-b-a', [
+        if(Auth::user()->role == 'executive' || Auth::user()->role == 'admin')
+        {
+            return view('livewire.department.c-b-a', [
             'disbursements' => $this->getDisbursements(),
             'disbursementTotals' => $this->getDisbursementTotals(),
             'months' => $this->getMonths(),
-            'years' => $this->getYears()
+            'years' => $this->getYears(),
+            'budget' => $this->getCBABudget(),
+            'remainingBalances' => $this->getRemainingBalances(),
+            'school_years' => $this->getSchoolYears()
         ])->layout('layouts.admin');
+        }
+        else
+        {
+            abort(403);
+        }
     }
 
     public function getCBABudget()
@@ -82,17 +82,17 @@ class CBA extends Component
         
         if ($budget) {
             return [
-                'asset' => $budget->asset,
-                'office_supply' => $budget->office_supply,
-                'postage' => $budget->postage,
-                'printing' => $budget->printing,
-                'reservation' => $budget->reservation,
-                'student_dev' => $budget->student_dev,
-                'faculty_dev' => $budget->faculty_dev,
-                'sem_training' => $budget->sem_training,
-                'institutional_mem' => $budget->institutional_mem,
-                'community_extension' => $budget->community_extension,
-                'total' => $budget->total,
+                'asset' => (float) $budget->asset,
+                'office_supply' => (float) $budget->office_supply,
+                'postage' => (float) $budget->postage,
+                'printing' => (float) $budget->printing,
+                'reservation' => (float) $budget->reservation,
+                'student_dev' => (float) $budget->student_dev,
+                'faculty_dev' => (float) $budget->faculty_dev,
+                'sem_training' => (float) $budget->sem_training,
+                'institutional_mem' => (float) $budget->institutional_mem,
+                'community_extension' => (float) $budget->community_extension,
+                'total' => (float) $budget->total,
                 'school_year' => $budget->school_year,
             ];
         }
@@ -113,17 +113,10 @@ class CBA extends Component
         ];
     }
 
-    /**
-     * Get approved requests (disbursements) for CBA department
-     */
     public function getDisbursements()
     {
         $query = BudgetRequestModel::where('department', 'CBA')
             ->where('status', 'approved');
-
-        if ($this->school_year) {
-            $query->where('school_year', $this->school_year);
-        }
 
         // Apply monthly filter if report type is monthly
         if ($this->report_type === 'monthly' && $this->report_month && $this->report_year) {
@@ -143,9 +136,6 @@ class CBA extends Component
         return $query->orderBy('date', 'desc')->get();
     }
 
-    /**
-     * Calculate total disbursements per category
-     */
     public function getDisbursementTotals()
     {
         $disbursements = $this->getDisbursements();
@@ -164,7 +154,7 @@ class CBA extends Component
         ];
 
         foreach ($disbursements as $disbursement) {
-            $amount = $disbursement->total;
+            $amount = (float) $disbursement->total;
             $source = $disbursement->source_of_fund;
 
             $categoryMapping = [
@@ -190,9 +180,6 @@ class CBA extends Component
         return $totals;
     }
 
-    /**
-     * Calculate remaining balance per category
-     */
     public function getRemainingBalances()
     {
         $budget = $this->getCBABudget();
@@ -215,24 +202,12 @@ class CBA extends Component
 
     public function formatCurrency($amount)
     {
-        return number_format($amount, 2);
+        return number_format((float) $amount, 2);
     }
 
-    public function calculateTotal()
-    {
-        $this->total = 
-            $this->asset +
-            $this->office_supply +
-            $this->postage +
-            $this->printing +
-            $this->reservation +
-            $this->student_dev +
-            $this->faculty_dev +
-            $this->sem_training +
-            $this->institutional_mem +
-            $this->community_extension;
-    }
-
+    /**
+     * Get available school years for filter - use exactly as stored in database
+     */
     public function getSchoolYears()
     {
         return BudgetModel::where('department', 'CBA')
@@ -264,7 +239,7 @@ class CBA extends Component
     }
 
     /**
-     * Get years for reports - current year and all future years
+     * Get years for reports - current school year and future school years
      */
     public function getYears()
     {
@@ -272,7 +247,7 @@ class CBA extends Component
         $years = [];
         
         // Generate current school year and future school years in "2025-2026" format
-        for ($i = 0; $i <= 200; $i++) {
+        for ($i = 0; $i <= 10; $i++) {
             $startYear = $currentYear + $i;
             $endYear = $startYear + 1;
             $schoolYear = "{$startYear}-{$endYear}";
@@ -287,6 +262,11 @@ class CBA extends Component
      */
     public function generatePDF()
     {
+        if (!$this->report_year) {
+            session()->flash('error', 'Please select a Year to generate the report.');
+            return;
+        }
+
         $budget = $this->getCBABudget();
         $disbursements = $this->getDisbursements();
         $disbursementTotals = $this->getDisbursementTotals();
@@ -297,7 +277,7 @@ class CBA extends Component
             if ($this->report_type === 'monthly') {
                 $monthName = $this->getMonths()[$this->report_month] ?? 'Unknown';
                 $reportTitle = "CBA Budget Report - {$monthName} {$this->report_year} (School Year: {$this->school_year})";
-                $filename = "cba-budget-report-{$this->school_year}-{$this->report_month}-{$this->report_year}.pdf";
+                $filename = "cba-budget-report-{$this->school_year}-{$this->report_month}.pdf";
             } else {
                 $reportTitle = "CBA Annual Budget Report - School Year {$this->school_year}";
                 $filename = "cba-annual-budget-report-{$this->school_year}.pdf";
@@ -326,15 +306,21 @@ class CBA extends Component
             'months' => $this->getMonths(),
         ];
 
-        $pdf = Pdf::loadView('pdf.bfsu-budget-report', $data)
-                  ->setPaper('a4', 'landscape')
-                  ->setOption('defaultFont', 'Arial');
+        try {
+            $pdf = Pdf::loadView('pdf.department-budget-report', $data)
+                    ->setPaper('a4', 'landscape')
+                    ->setOption('defaultFont', 'Arial');
 
-        return response()->streamDownload(
-            function () use ($pdf) {
-                echo $pdf->output();
-            },
-            $filename
-        );
+            return response()->streamDownload(
+                function () use ($pdf) {
+                    echo $pdf->output();
+                },
+                $filename
+            );
+        } catch (\Exception $e) {
+            Log::error('PDF Generation Error: ' . $e->getMessage());
+            session()->flash('error', 'Failed to generate PDF. Please try again.');
+            return;
+        }
     }
 }

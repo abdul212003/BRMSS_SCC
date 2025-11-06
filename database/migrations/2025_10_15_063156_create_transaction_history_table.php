@@ -18,6 +18,12 @@ return new class extends Migration
             $table->string('requested_by');
             $table->string('payee');
             $table->text('particulars');
+            $table->string('source_of_fund');
+            $table->string('unit_head');
+            $table->string('division_head');
+            $table->integer('quantity');
+            $table->string('unit');
+            $table->decimal('unit_cost', 10, 2);
             $table->decimal('amount', 10, 2);
             $table->decimal('total', 10, 2);
             $table->string('transaction_type');

@@ -44,10 +44,9 @@
                                 <th>Department</th>
                                 <th>Requested By</th>
                                 <th>Payee</th>
-                                <th>Particulars</th>
-                                <th>Amount</th>
+                                <th>Items</th>
+                                <th>Source of Fund</th>
                                 <th>Total</th>
-                                <th>Transaction Type</th>
                                 <th class="text-center">Status</th>
                                 <th>Last Updated</th>
                                 <th>Action</th>
@@ -55,6 +54,10 @@
                         </thead>
                         <tbody>
                             @forelse($transactions as $transaction)
+                                @php
+                                    $items = $this->getFormattedItems($transaction);
+                                    $hasMultipleItems = count($items) > 1;
+                                @endphp
                                 <tr>
                                     <td class="ps-3 fw-bold">#{{ $transaction->request_id }}</td>
                                     <td>{{ \Carbon\Carbon::parse($transaction->date)->format('M d, Y') }}</td>
@@ -64,16 +67,25 @@
                                     <td>{{ $transaction->requested_by }}</td>
                                     <td>{{ $transaction->payee }}</td>
                                     <td>
-                                        <span class="d-inline-block text-truncate" style="max-width: 200px;"
-                                            title="{{ $transaction->particulars }}">
-                                            {{ $transaction->particulars }}
-                                        </span>
+                                        @if ($hasMultipleItems)
+                                            <div class="multiple-items">
+                                                @foreach ($items as $index => $item)
+                                                    <div class="item-row small">
+                                                        <strong>{{ $index + 1 }}.</strong>
+                                                        {{ $item['particulars'] ?? 'N/A' }}
+                                                        ({{ $item['quantity'] ?? '0' }} {{ $item['unit'] ?? '' }})
+                                                        - ₱{{ number_format($item['amount'] ?? 0, 2) }}
+                                                    </div>
+                                                @endforeach
+                                            </div>
+                                        @else
+                                            <span class="single-item">
+                                                {{ $items[0]['particulars'] ?? $transaction->particulars }}
+                                            </span>
+                                        @endif
                                     </td>
-                                    <td class="fw-bold">₱{{ number_format($transaction->amount, 2) }}</td>
+                                    <td>{{ $transaction->source_of_fund }}</td>
                                     <td class="fw-bold text-primary">₱{{ number_format($transaction->total, 2) }}</td>
-                                    <td>
-                                        <small class="text-muted">{{ $transaction->transaction_type }}</small>
-                                    </td>
                                     <td class="text-center">
                                         @if ($transaction->status == 'pending')
                                             <span class="badge bg-warning text-dark">Pending</span>
@@ -99,7 +111,7 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="12" class="text-center py-4">
+                                    <td colspan="11" class="text-center py-4">
                                         <div class="text-muted">
                                             <i class="fas fa-inbox fa-2x mb-3"></i>
                                             <p>No transactions found.</p>
@@ -132,62 +144,230 @@
                         <button type="button" class="btn-close" wire:click="closePrintModal"></button>
                     </div>
                     <div class="modal-body" id="printableArea">
-                        <div class="text-center mb-4">
-                            <h4>Transaction Receipt</h4>
-                            <p class="text-muted">Request #{{ $selectedTransaction->request_id }}</p>
+                        <!-- Header -->
+                        <div class="text-center mb-2">
+                            <h6 class="mb-0">SOUTHERN CHRISTIAN COLLEGE</h6>
+                            <h6 class="mb-0">UNITED CHURCH OF CHRIST IN THE PHILIPPINES</h6>
+                            <p class="mb-0 small">Midsayap, Cotabato</p>
                         </div>
 
-                        <div class="row mb-3">
-                            <div class="col-6">
-                                <strong>Date:</strong>
-                                {{ \Carbon\Carbon::parse($selectedTransaction->date)->format('M d, Y') }}
-                            </div>
-                            <div class="col-6">
-                                <strong>Status:</strong>
-                                <span
-                                    class="badge bg-{{ $selectedTransaction->status == 'approved' ? 'success' : ($selectedTransaction->status == 'pending' ? 'warning' : 'danger') }}">
-                                    {{ ucfirst($selectedTransaction->status) }}
-                                </span>
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <h5 class="mb-0 flex-grow-1 text-center"><strong>REQUEST FOR PAYMENT</strong></h5>
+                            <div>
+                                <strong>NO.</strong> {{ $selectedTransaction->request_id }}
                             </div>
                         </div>
 
-                        <div class="row mb-3">
+                        <!-- Top Section -->
+                        <div class="row mb-1">
                             <div class="col-6">
-                                <strong>Department:</strong> {{ $selectedTransaction->department }}
-                            </div>
-                            <div class="col-6">
-                                <strong>Transaction Type:</strong> {{ $selectedTransaction->transaction_type }}
-                            </div>
-                        </div>
-
-                        <div class="row mb-3">
-                            <div class="col-6">
-                                <strong>Requested By:</strong> {{ $selectedTransaction->requested_by }}
-                            </div>
-                            <div class="col-6">
-                                <strong>Payee:</strong> {{ $selectedTransaction->payee }}
+                                <div class="d-flex">
+                                    <strong style="width: 80px;">DATE:</strong>
+                                    <span
+                                        class="border-bottom flex-grow-1">{{ \Carbon\Carbon::parse($selectedTransaction->date)->format('M d, Y') }}</span>
+                                </div>
                             </div>
                         </div>
 
-                        <div class="mb-3">
-                            <strong>Particulars:</strong>
-                            <p>{{ $selectedTransaction->particulars }}</p>
-                        </div>
-
-                        <hr>
-
-                        <div class="row">
-                            <div class="col-6">
-                                <strong>Amount:</strong> ₱{{ number_format($selectedTransaction->amount, 2) }}
-                            </div>
-                            <div class="col-6">
-                                <strong>Total:</strong> <span
-                                    class="text-primary fw-bold">₱{{ number_format($selectedTransaction->total, 2) }}</span>
+                        <div class="row mb-1">
+                            <div class="col-12">
+                                <div class="d-flex">
+                                    <strong style="width: 80px;">PAYEE:</strong>
+                                    <span class="border-bottom flex-grow-1">{{ $selectedTransaction->payee }}</span>
+                                </div>
                             </div>
                         </div>
 
-                        <div class="mt-4 text-muted small">
-                            <p>Last Updated: {{ $selectedTransaction->updated_at->format('M d, Y h:i A') }}</p>
+                        <div class="row mb-1">
+                            <div class="col-6">
+                                <div class="d-flex">
+                                    <strong style="width: 130px;">DEPARTMENT:</strong>
+                                    <span
+                                        class="border-bottom flex-grow-1">{{ $selectedTransaction->department }}</span>
+                                </div>
+                            </div>
+                            <div class="col-6">
+                                <div class="d-flex">
+                                    <strong style="width: 130px;">Requested by:</strong>
+                                    <span
+                                        class="border-bottom flex-grow-1">{{ $selectedTransaction->requested_by }}</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row mb-1">
+                            <div class="col-6">
+                                <div class="d-flex">
+                                    <strong style="width: 160px;">SOURCE OF FUNDS:</strong>
+                                    <span
+                                        class="border-bottom flex-grow-1">{{ $selectedTransaction->source_of_fund }}</span>
+                                </div>
+                            </div>
+                            <div class="col-6">
+                                <div class="d-flex">
+                                    <strong style="width: 130px;">Unit Head:</strong>
+                                    <span
+                                        class="border-bottom flex-grow-1">{{ $selectedTransaction->unit_head }}</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row mb-1">
+                            <div class="col-6">
+                                <div class="d-flex">
+                                    <strong style="width: 100px;">Balance, Beg.</strong>
+                                    <span>PhP</span>
+                                    <span class="border-bottom flex-grow-1 ms-2"></span>
+                                </div>
+                            </div>
+                            <div class="col-6">
+                                <div class="d-flex">
+                                    <strong style="width: 130px;">Division Head:</strong>
+                                    <span
+                                        class="border-bottom flex-grow-1">{{ $selectedTransaction->division_head }}</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Table -->
+                        <table class="table table-bordered mb-1" style="margin-bottom: 0.25rem !important;">
+                            <thead>
+                                <tr>
+                                    <th style="width: 50px; padding: 4px;">NO.</th>
+                                    <th style="width: 60px; padding: 4px;">QTY.</th>
+                                    <th style="width: 80px; padding: 4px;">UNIT</th>
+                                    <th style="padding: 4px;">PARTICULARS</th>
+                                    <th style="width: 120px; padding: 4px;">UNIT COST</th>
+                                    <th style="width: 120px; padding: 4px;">AMOUNT</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @php
+                                    $items = $this->getFormattedItems($selectedTransaction);
+                                    $hasMultipleItems = count($items) > 1;
+                                    $calculatedTotal = $this->calculateItemsTotal($items);
+                                @endphp
+
+                                @foreach ($items as $index => $item)
+                                    <tr>
+                                        <td style="padding: 4px;">{{ $index + 1 }}</td>
+                                        <td style="padding: 4px;">{{ $item['quantity'] ?? '' }}</td>
+                                        <td style="padding: 4px;">{{ $item['unit'] ?? '' }}</td>
+                                        <td style="padding: 4px;">{{ $item['particulars'] ?? '' }}</td>
+                                        <td style="padding: 4px; text-align: right;">
+                                            ₱{{ number_format($item['unit_cost'] ?? 0, 2) }}</td>
+                                        <td class="text-end" style="padding: 4px;">
+                                            ₱{{ number_format($item['amount'] ?? 0, 2) }}
+                                        </td>
+                                    </tr>
+                                @endforeach
+
+                                <tr>
+                                    <td colspan="5" class="text-center" style="padding: 4px;">
+                                        <strong>TOTAL</strong>
+                                    </td>
+                                    <td class="text-end" style="padding: 4px;">
+                                        <strong>₱{{ number_format($calculatedTotal, 2) }}</strong>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+
+                        <div class="row mb-1">
+                            <div class="col-6">
+                                <div class="d-flex">
+                                    <strong style="width: 100px;">Balance, End.</strong>
+                                    <span>PhP</span>
+                                    <span class="border-bottom flex-grow-1 ms-2"></span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Transaction Type -->
+                        <div class="mb-1" style="line-height: 1.3;">
+                            <strong style="font-size: 0.9rem;">TYPE OF TRANSACTION:</strong> <span
+                                style="font-size: 0.85rem;">Please Check and specify purpose/s.</span>
+                            <div class="mt-1" style="font-size: 0.85rem; line-height: 1.2;">
+                                <div>1. [{{ $selectedTransaction->transaction_type == 'Cash Advances' ? 'X' : ' ' }}]
+                                    Cash Advances
+                                    @if ($selectedTransaction->transaction_type == 'Cash Advances')
+                                        <u>{{ $selectedTransaction->transaction_purpose }}</u>
+                                    @else
+                                        ______________________________________________________________________________________________________________
+                                    @endif
+                                </div>
+                                <div>2.
+                                    [{{ $selectedTransaction->transaction_type == 'Refunds/Payables' ? 'X' : ' ' }}]
+                                    Refunds /Payables
+                                    @if ($selectedTransaction->transaction_type == 'Refunds/Payables')
+                                        <u>{{ $selectedTransaction->transaction_purpose }}</u>
+                                    @else
+                                        ______________________________________________________________________________________________________________
+                                    @endif
+                                </div>
+                                <div>3.
+                                    [{{ $selectedTransaction->transaction_type == 'With Special Fund' ? 'X' : ' ' }}]
+                                    With Special Fund
+                                    @if ($selectedTransaction->transaction_type == 'With Special Fund')
+                                        <u>{{ $selectedTransaction->transaction_purpose }}</u>
+                                    @else
+                                        ______________________________________________________________________________________________________________
+                                    @endif
+                                </div>
+                                <div>4.
+                                    [{{ $selectedTransaction->transaction_type == 'Expenses/Charges' ? 'X' : ' ' }}]
+                                    Expenses/Charges
+                                    @if ($selectedTransaction->transaction_type == 'Expenses/Charges')
+                                        <u>{{ $selectedTransaction->transaction_purpose }}</u>
+                                    @else
+                                        ______________________________________________________________________________________________________________
+                                    @endif
+                                </div>
+                                <div>5. [{{ $selectedTransaction->transaction_type == 'Others' ? 'X' : ' ' }}] Others:
+                                    Specify
+                                    @if ($selectedTransaction->transaction_type == 'Others')
+                                        <u>{{ $selectedTransaction->transaction_purpose }}</u>
+                                    @else
+                                        ______________________________________________________________________________________________________________
+                                    @endif
+                                </div>
+                            </div>
+                        </div>
+                        <!-- Signatures -->
+                        <div class="mt-2">
+                            <p class="mb-1" style="font-size: 0.9rem;"><strong>For Business and Finance:</strong>
+                            </p>
+                            <div class="row text-center">
+                                <div class="col-3">
+                                    <p class="mb-0" style="font-size: 0.75rem; ">Checked by:</p>
+                                    <div class="mt-2 mb-0" style="font-size: 0.85rem;">________________________</div>
+                                    <p class="mb-0" style="font-size: 0.75rem;"><strong>Wilma B. Chavez</strong></p>
+                                    <p class="mb-0" style="font-size: 0.7rem;">Budget In-Charge</p>
+                                </div>
+                                <div class="col-3">
+                                    <p class="mb-0" style="font-size: 0.75rem; ">Certified Correct:
+                                    </p>
+                                    <div class="mt-2 mb-0" style="font-size: 0.85rem;">________________________</div>
+                                    <p class="mb-0" style="font-size: 0.75rem;"><strong>Ferdinand D. Rivera</strong>
+                                    </p>
+                                    <p class="mb-0" style="font-size: 0.7rem;">Accountant</p>
+                                </div>
+                                <div class="col-3">
+                                    <p class="mb-0" style="font-size: 0.75rem; ">Recommending
+                                        Approval</p>
+                                    <div class="mt-2 mb-0" style="font-size: 0.85rem;">________________________</div>
+                                    <p class="mb-0" style="font-size: 0.75rem;"><strong>Michael O.
+                                            Calibayan</strong></p>
+                                    <p class="mb-0" style="font-size: 0.7rem;">Treasurer</p>
+                                </div>
+                                <div class="col-3">
+                                    <p class="mb-0" style="font-size: 0.75rem; ">Approved:</p>
+                                    <div class="mt-2 mb-0" style="font-size: 0.85rem;">________________________</div>
+                                    <p class="mb-0" style="font-size: 0.75rem;"><strong>Dr. Edwin T. Balaki</strong>
+                                    </p>
+                                    <p class="mb-0" style="font-size: 0.7rem;">President</p>
+                                </div>
+                            </div>
                         </div>
                     </div>
                     <div class="modal-footer">
@@ -199,6 +379,81 @@
                 </div>
             </div>
         </div>
+
+        <style>
+            .multiple-items .item-row {
+                border-bottom: 1px solid #eee;
+                padding: 2px 0;
+            }
+
+            .multiple-items .item-row:last-child {
+                border-bottom: none;
+            }
+
+            @media print {
+                @page {
+                    size: A4;
+                    margin: 10mm;
+                }
+
+                body {
+                    margin: 0;
+                    padding: 0;
+                }
+
+                .modal-header,
+                .modal-footer {
+                    display: none !important;
+                }
+
+                .modal-dialog {
+                    max-width: 100% !important;
+                    margin: 0 !important;
+                }
+
+                .modal-content {
+                    border: none !important;
+                    box-shadow: none !important;
+                }
+
+                #printableArea {
+                    page-break-after: avoid;
+                    page-break-inside: avoid;
+                    padding: 0 !important;
+                }
+
+                #printableArea * {
+                    page-break-inside: avoid;
+                }
+
+                #printableArea {
+                    font-size: 11px;
+                }
+
+                #printableArea h6 {
+                    font-size: 13px;
+                    margin-bottom: 2px !important;
+                }
+
+                #printableArea h5 {
+                    font-size: 15px;
+                }
+
+                #printableArea .table {
+                    font-size: 10px;
+                    margin-bottom: 0.25rem !important;
+                }
+
+                #printableArea .table th,
+                #printableArea .table td {
+                    padding: 3px !important;
+                }
+
+                #printableArea .row {
+                    margin-bottom: 0.25rem !important;
+                }
+            }
+        </style>
     @endif
 </div>
 

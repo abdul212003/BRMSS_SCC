@@ -5,16 +5,17 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Foundation\Auth\EmailVerificationRequest;
 use Illuminate\Http\Request;
 
+use App\Livewire\Executive\Dashboard as Executive;
 use App\Livewire\Admin\{
-    Dashboard, AdminRequest, ManageUser, Budget, AdminGB, GeneralBR,
-    AcademicGB, ManageRequest, TransmittalOfRequest, TransmittalPrintTemplate
+    Dashboard, AdminRequest, ManageUser, Budget, GeneralBR,
+    ManageRequest, TransmittalOfRequest, TransmittalPrintTemplate
 };
 use App\Livewire\User\{RegistrationView, UserTransactionHistory};
 use App\Livewire\Department\{
     BFSU, BookStore, CAS, CBA, CCIS, CECD, CMAHS, COA, CTE, CTHEO, ETD,
     Extension, GeneralBudget, GSU, GTSU, HCourier, HRDO, HSU, HOUSING,
     ITSU, JHS, NSTP, OSAS, PresOffice, Research, SCollegian, SHS, SRSU,
-    Torch, TSU, VPAA, DepartmentBudget
+    Torch, TSU, VPAA, DepartmentBudget, CSW
 };
 use App\Livewire\Profile\UserProfile;
 
@@ -73,6 +74,7 @@ Route::middleware([
             'dean' => redirect()->route('department.department-budget'),
             'user' => redirect()->route('user.registration-view'),
             'staff' => redirect()->route('admin.admin-request'),
+            'executive' => redirect()->route('executive.dashboard'),
             default => abort(403, 'Unauthorized'),
         };
     })->name('dashboard');
@@ -84,12 +86,16 @@ Route::middleware([
     Route::get('/admin.admin-request', AdminRequest::class)->name('admin.admin-request');
     Route::get('/admin.manage-user', ManageUser::class)->name('admin.manage-user');
     Route::get('/admin.budget', Budget::class)->name('admin.budget');
-    Route::get('/admin-g-b', AdminGB::class)->name('admin.admin-g-b');
     Route::get('/admin.general-b-r', GeneralBR::class)->name('admin.general-b-r');
-    Route::get('/admin.academic-g-b', AcademicGB::class)->name('admin.academic-g-b');
+    // Route::get('/admin-g-b', AdminGB::class)->name('admin.admin-g-b');
+    // Route::get('/admin.academic-g-b', AcademicGB::class)->name('admin.academic-g-b');
     Route::get('/admin.manage-request', ManageRequest::class)->name('admin.manage-request');
     Route::get('/admin.transmittal-of-request', TransmittalOfRequest::class)->name('admin.transmittal-of-request');
     Route::get('/transmittal/print/{id}', TransmittalPrintTemplate::class)->name('admin.transmittal-print-template');
+
+
+    //EXECUTIVE ROUTES
+    Route::get('/exe/dashboard',Executive::class)->name('executive.dashboard');
 
     // ------------------------------------------------------------
     // 👤 USER ROUTES
@@ -100,6 +106,7 @@ Route::middleware([
     // ------------------------------------------------------------
     // 🏫 DEPARTMENT ROUTES
     // ------------------------------------------------------------
+    Route::get('/department.c-s-w', CSW::class)->name('department.c-s-w');
     Route::get('/department.b-f-s-u', BFSU::class)->name('department.b-f-s-u');
     Route::get('/department.book-store', BookStore::class)->name('department.book-store');
     Route::get('/department.c-a-s', CAS::class)->name('department.c-a-s');

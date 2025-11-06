@@ -32,15 +32,27 @@
                             <td>{{ $request->payee }}</td>
                             <td>{{ $request->source_of_fund }}</td>
                             <td>₱ {{ number_format($request->total, 2) }}</td>
-                            <td>{{ $request->particulars }}</td>
+                            <td class="particular-cell">
+                                <select class="form-select form-select-sm particulars-select"
+                                    data-request-id="{{ $request->id }}">
+                                    <option value="">-- Select Transaction Type --</option>
+                                    <option value="Cash Advance">Cash Advance</option>
+                                    <option value="Refunds / Payables">Refunds / Payables</option>
+                                    <option value="With Special Fund">With Special Fund</option>
+                                    <option value="Expenses / Changes">Expenses / Changes</option>
+                                    <option value="Others">Others</option>
+                                </select>
+                                <span class="particular-text d-none"></span>
+                            </td>
+
                         </tr>
                     @endforeach
                     <!-- Total Row -->
-                    {{-- <tr class="table-success">
+                    <tr>
                         <td colspan="4" class="text-end fw-bold">TOTAL:</td>
                         <td class="fw-bold">₱ {{ number_format($transmittal->total_amount, 2) }}</td>
                         <td></td>
-                    </tr> --}}
+                    </tr>
                 </tbody>
             </table>
 
@@ -74,5 +86,4 @@
             </div>
         </div>
     </div>
-
 </div>

@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\Mail;
 use App\Mail\BudgetApproved;
 use App\Mail\BudgetRejected;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Collection;
 
 class ManageRequest extends Component
 {
@@ -21,12 +22,42 @@ class ManageRequest extends Component
 
     protected $paginationTheme = 'bootstrap';
 
+    // Properties for search and filter
+    public $search = '';
+    public $statusFilter = '';
+    public $departmentFilter = '';
+    public $dateRangeFilter = '';
+    public $startDate = '';
+    public $endDate = '';
+    public $sortField = 'date';
+    public $sortDirection = 'desc';
+
+    // Existing properties
     public $selectedRequest;
     public $showViewModal = false;
     public $showActionModal = false;
     public $actionType = '';
     public $processingId = null;
-    
+
+    // Computed property for active filters
+    public function getHasActiveFiltersProperty()
+    {
+        return !empty($this->search) || 
+               !empty($this->statusFilter) || 
+               !empty($this->departmentFilter) || 
+               !empty($this->dateRangeFilter);
+    }
+
+    // Get unique departments for filter dropdown
+    public function getDepartmentsProperty(): Collection
+    {
+        return BudgetRequestModel::distinct()
+            ->whereNotNull('department')
+            ->where('department', '!=', '')
+            ->pluck('department')
+            ->sort();
+    }
+
     public function viewRequest($request_id)
     {
         $this->selectedRequest = BudgetRequestModel::findOrFail($request_id);
@@ -45,6 +76,118 @@ class ManageRequest extends Component
         $this->processingId = $request_id;
         $this->actionType = 'reject';
         $this->showActionModal = true;
+    }
+
+    // Search and Filter methods
+    public function clearSearch()
+    {
+        $this->search = '';
+    }
+
+    public function clearAllFilters()
+    {
+        $this->search = '';
+        $this->statusFilter = '';
+        $this->departmentFilter = '';
+        $this->dateRangeFilter = '';
+        $this->startDate = '';
+        $this->endDate = '';
+        $this->sortField = 'date';
+        $this->sortDirection = 'desc';
+    }
+
+    public function sortBy($field)
+    {
+        if ($this->sortField === $field) {
+            $this->sortDirection = $this->sortDirection === 'asc' ? 'desc' : 'asc';
+        } else {
+            $this->sortDirection = 'asc';
+        }
+
+        $this->sortField = $field;
+    }
+
+    // Updated lifecycle hooks for filters
+    public function updatedSearch()
+    {
+        $this->resetPage();
+    }
+
+    public function updatedStatusFilter()
+    {
+        $this->resetPage();
+    }
+
+    public function updatedDepartmentFilter()
+    {
+        $this->resetPage();
+    }
+
+    public function updatedDateRangeFilter()
+    {
+        $this->resetPage();
+        // Reset custom dates when changing range type
+        if ($this->dateRangeFilter !== 'custom') {
+            $this->startDate = '';
+            $this->endDate = '';
+        }
+    }
+
+    public function updatedStartDate()
+    {
+        $this->resetPage();
+    }
+
+    public function updatedEndDate()
+    {
+        $this->resetPage();
+    }
+
+    // Apply date range filter
+    private function applyDateRangeFilter($query)
+    {
+        $now = now();
+
+        switch ($this->dateRangeFilter) {
+            case 'today':
+                $query->whereDate('date', $now->toDateString());
+                break;
+            case 'yesterday':
+                $query->whereDate('date', $now->subDay()->toDateString());
+                break;
+            case 'this_week':
+                $query->whereBetween('date', [
+                    $now->startOfWeek()->toDateString(),
+                    $now->endOfWeek()->toDateString()
+                ]);
+                break;
+            case 'last_week':
+                $query->whereBetween('date', [
+                    $now->subWeek()->startOfWeek()->toDateString(),
+                    $now->subWeek()->endOfWeek()->toDateString()
+                ]);
+                break;
+            case 'this_month':
+                $query->whereBetween('date', [
+                    $now->startOfMonth()->toDateString(),
+                    $now->endOfMonth()->toDateString()
+                ]);
+                break;
+            case 'last_month':
+                $query->whereBetween('date', [
+                    $now->subMonth()->startOfMonth()->toDateString(),
+                    $now->subMonth()->endOfMonth()->toDateString()
+                ]);
+                break;
+            case 'custom':
+                if ($this->startDate) {
+                    $query->whereDate('date', '>=', $this->startDate);
+                }
+                if ($this->endDate) {
+                    $query->whereDate('date', '<=', $this->endDate);
+                }
+                break;
+        }
     }
 
     public function confirmAction()
@@ -102,17 +245,26 @@ class ManageRequest extends Component
 
     private function addToTransmittal($budgetRequest)
     {
-        // Get or create today's transmittal
+        // Get or create today's UNPRINTED transmittal only
         $today = now()->format('Y-m-d');
-        $transmittal = TransmittalModel::whereDate('transmittal_date', $today)->first();
+        
+        $transmittal = TransmittalModel::whereDate('transmittal_date', $today)
+            ->where(function($query) {
+                $query->where('is_printed', false)
+                    ->orWhereNull('is_printed');
+            })
+            ->first();
 
         if (!$transmittal) {
             $transmittal = TransmittalModel::create([
-                'transmittal_number' => TransmittalModel::generateTransmittalNumber(),
                 'transmittal_date' => $today,
                 'prepared_by' => Auth::user()->name,
                 'total_amount' => 0,
-                'request_count' => 0
+                'request_count' => 0,
+                'is_printed' => false,
+                'printed_at' => null,
+                'unprinted_request_count' => 0,
+                'printed_request_count' => 0
             ]);
         }
 
@@ -123,9 +275,14 @@ class ManageRequest extends Component
         ]);
 
         // Update transmittal totals
+        $requestCount = $transmittal->budgetRequests()->count();
+        $totalAmount = $transmittal->budgetRequests()->sum('total');
+        
         $transmittal->update([
-            'total_amount' => $transmittal->budgetRequests()->sum('total'),
-            'request_count' => $transmittal->budgetRequests()->count()
+            'total_amount' => $totalAmount,
+            'request_count' => $requestCount,
+            'unprinted_request_count' => $requestCount,
+            'is_printed' => false
         ]);
 
         // Update the budget request with transmittal_id
@@ -134,18 +291,15 @@ class ManageRequest extends Component
 
     private function updateTransactionHistory($budgetRequest, $newStatus)
     {
-        // Find existing transaction history record for this request
         $existingHistory = TransactionHistoryModel::where('request_id', $budgetRequest->request_id)->first();
 
         if ($existingHistory) {
-            // Update the existing record
             $existingHistory->update([
                 'status' => $newStatus,
                 'notes' => $this->actionType === 'approve' ? 'Request approved by admin and added to transmittal' : 'Request rejected by admin',
                 'updated_at' => now()
             ]);
         } else {
-            // Create new transaction history record if none exists
             TransactionHistoryModel::create([
                 'request_id' => $budgetRequest->request_id,
                 'department' => $budgetRequest->department,
@@ -275,11 +429,48 @@ class ManageRequest extends Component
 
     public function render()
     {
-        if (Auth::user()->role === 'admin') {
-            $requests = BudgetRequestModel::orderBy('date', 'desc')
-                ->paginate(10);
+        if (Auth::user()->role == 'admin') {
+            $query = BudgetRequestModel::query();
 
-            return view('livewire.admin.manage-request', compact('requests'))->layout('layouts.admin');
+            // Apply search filter
+            if (!empty($this->search)) {
+                $query->where(function ($q) {
+                    $q->where('request_id', 'like', '%' . $this->search . '%')
+                      ->orWhere('requested_by', 'like', '%' . $this->search . '%')
+                      ->orWhere('department', 'like', '%' . $this->search . '%')
+                      ->orWhere('particulars', 'like', '%' . $this->search . '%')
+                      ->orWhere('source_of_fund', 'like', '%' . $this->search . '%');
+                });
+            }
+
+            // Apply status filter
+            if (!empty($this->statusFilter)) {
+                if ($this->statusFilter === 'pending') {
+                    $query->where(function ($q) {
+                        $q->where('status', 'pending')->orWhereNull('status');
+                    });
+                } else {
+                    $query->where('status', $this->statusFilter);
+                }
+            }
+
+            // Apply department filter
+            if (!empty($this->departmentFilter)) {
+                $query->where('department', $this->departmentFilter);
+            }
+
+            // Apply date range filter
+            if (!empty($this->dateRangeFilter)) {
+                $this->applyDateRangeFilter($query);
+            }
+
+            // Apply sorting
+            $query->orderBy($this->sortField, $this->sortDirection);
+
+            $requests = $query->paginate(10);
+            $departments = $this->departments;
+
+            return view('livewire.admin.manage-request', compact('requests', 'departments'))->layout('layouts.admin');
         }
 
         abort(403); 

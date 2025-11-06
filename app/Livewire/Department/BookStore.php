@@ -7,6 +7,7 @@ use App\Models\BudgetModel;
 use App\Models\BudgetRequestModel;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Auth;
 
 class BookStore extends Component
 {
@@ -62,12 +63,19 @@ class BookStore extends Component
 
     public function render()
     {
-        return view('livewire.department.book-store', [
+        if(Auth::user()->role == 'executive'|| Auth::user()->role == 'admin')
+        {
+            return view('livewire.department.book-store', [
             'disbursements' => $this->getDisbursements(),
             'disbursementTotals' => $this->getDisbursementTotals(),
             'months' => $this->getMonths(),
             'years' => $this->getYears()
-        ])->layout('layouts.admin');
+            ])->layout('layouts.admin');
+        }
+        else
+        {
+            abort(403);
+        }
     }
 
     public function getBOOKSTOREBudget()
@@ -121,9 +129,9 @@ class BookStore extends Component
         $query = BudgetRequestModel::where('department', 'BOOKSTORE')
             ->where('status', 'approved');
 
-        if ($this->school_year) {
-            $query->where('school_year', $this->school_year);
-        }
+        // if ($this->school_year) {
+        //     $query->where('school_year', $this->school_year);
+        // }
 
         // Apply monthly filter if report type is monthly
         if ($this->report_type === 'monthly' && $this->report_month && $this->report_year) {
@@ -329,7 +337,7 @@ class BookStore extends Component
             'months' => $this->getMonths(),
         ];
 
-        $pdf = Pdf::loadView('pdf.bfsu-budget-report', $data)
+        $pdf = Pdf::loadView('pdf.department-budget-report', $data)
                   ->setPaper('a4', 'landscape')
                   ->setOption('defaultFont', 'Arial');
 

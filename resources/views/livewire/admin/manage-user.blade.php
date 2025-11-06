@@ -27,6 +27,7 @@
                                                 @if ($user->role == 'dean') bg-primary
                                                 @elseif($user->role == 'staff') bg-success
                                                 @elseif($user->role == 'admin') bg-warning
+                                                @elseif($user->role == 'executive') bg-info
                                                 @else bg-secondary @endif">
                                                 {{ $user->role }}
                                             </span>
@@ -36,6 +37,11 @@
                                                 wire:click="edit({{ $user->id }})" data-bs-toggle="modal"
                                                 data-bs-target="#staticBackdrop">
                                                 <i class="fa-solid fa-pen-to-square"></i>
+                                            </button>
+                                            <button class="btn btn-sm btn-outline-danger"
+                                                wire:click="delete({{ $user->id }})"
+                                                wire:confirm="Are you sure do you want to delete this?">
+                                                <i class="fa-solid fa-trash"></i>
                                             </button>
                                         </td>
                                     </tr>
@@ -70,6 +76,7 @@
                     <div class="mb-4">
                         <label class="form-label fw-bold">Select Role</label>
                         <select wire:model="role" class="form-select">
+                            <option value="executive">Executive</option>
                             <option value="dean">Dean</option>
                             <option value="staff">Staff</option>
                             <option value="user">User</option>

@@ -390,6 +390,16 @@
                                 </li>
                             @endif
 
+                            @if (Auth::user()->role == 'executive')
+                                <li class="nav-item mb-2">
+                                    <a href="/exe/dashboard"
+                                        class="nav-link nav-link-custom {{ request()->is('exe/dashboard') ? 'active' : '' }}">
+                                        <i class="bi bi-speedometer2 me-2"></i>
+                                        Dashboard
+                                    </a>
+                                </li>
+                            @endif
+
                             @if (Auth::user()->role == 'admin')
                                 <li class="nav-item mb-2">
                                     <a href="/admin.budget"
@@ -410,7 +420,10 @@
                                 </li>
                             @endif
 
-                            @if (Auth::user()->role == 'admin' || Auth::user()->role == 'staff' || Auth::user()->role == 'dean')
+                            @if (Auth::user()->role == 'admin' ||
+                                    Auth::user()->role == 'staff' ||
+                                    Auth::user()->role == 'dean' ||
+                                    Auth::user()->role == 'executive')
                                 <li class="nav-item mb-2">
                                     <a href="/admin.admin-request"
                                         class="nav-link nav-link-custom {{ request()->is('admin.admin-request') ? 'active' : '' }}">
@@ -440,7 +453,10 @@
                                 </li>
                             @endif
 
-                            @if (Auth::user()->role == 'admin' || Auth::user()->role == 'staff' || Auth::user()->role == 'dean')
+                            @if (Auth::user()->role == 'admin' ||
+                                    Auth::user()->role == 'staff' ||
+                                    Auth::user()->role == 'dean' ||
+                                    Auth::user()->role == 'executive')
                                 <li class="nav-item mb-2">
                                     <a href="/user-transaction-history"
                                         class="nav-link nav-link-custom {{ request()->is('user-transaction-history') ? 'active' : '' }}">
@@ -542,7 +558,20 @@
                             </li>
                         @endif
 
-                        @if (Auth::user()->role == 'admin' || Auth::user()->role == 'staff' || Auth::user()->role == 'dean')
+                        @if (Auth::user()->role == 'executive')
+                            <li class="nav-item mb-2">
+                                <a href="/exe/dashboard"
+                                    class="nav-link nav-link-custom {{ request()->is('exe/dashboard') ? 'active' : '' }}">
+                                    <i class="bi bi-speedometer2 me-2"></i>
+                                    Dashboard
+                                </a>
+                            </li>
+                        @endif
+
+                        @if (Auth::user()->role == 'admin' ||
+                                Auth::user()->role == 'staff' ||
+                                Auth::user()->role == 'dean' ||
+                                Auth::user()->role == 'executive')
                             <li class="nav-item mb-2">
                                 <a href="/admin.admin-request"
                                     class="nav-link nav-link-custom {{ request()->is('admin.admin-request') ? 'active' : '' }}">
@@ -592,7 +621,10 @@
                             </li>
                         @endif
 
-                        @if (Auth::user()->role == 'admin' || Auth::user()->role == 'staff' || Auth::user()->role == 'dean')
+                        @if (Auth::user()->role == 'admin' ||
+                                Auth::user()->role == 'staff' ||
+                                Auth::user()->role == 'dean' ||
+                                Auth::user()->role == 'executive')
                             <li class="nav-item mb-2">
                                 <a href="/user-transaction-history"
                                     class="nav-link nav-link-custom {{ request()->is('user-transaction-history') ? 'active' : '' }}">

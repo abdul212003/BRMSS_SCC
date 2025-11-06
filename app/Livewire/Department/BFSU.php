@@ -8,6 +8,7 @@ use App\Models\BudgetRequestModel;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Auth;
 
 class BFSU extends Component
 {
@@ -20,29 +21,13 @@ class BFSU extends Component
     protected $listeners = ['refreshComponent' => '$refresh'];
 
     public function mount()
-{
-    $currentYear = date('Y');
-    $nextYear = $currentYear + 1;
-    $defaultSchoolYear = "{$currentYear}-{$nextYear}";
-
-    // ✅ Try to get the latest BFSU budget from the database
-    $latestBudgetYear = BudgetModel::where('department', 'BFSU')
-        ->orderByDesc('school_year')
-        ->value('school_year');
-
-    // If a budget year exists in DB, use that instead of guessing
-    if ($latestBudgetYear) {
-        $this->school_year = trim($latestBudgetYear);
-        $this->report_year = trim($latestBudgetYear);
-    } else {
-        // Fallback if no data found
-        $this->school_year = $defaultSchoolYear;
-        $this->report_year = $defaultSchoolYear;
+    {
+        // Set default report year to current school year format
+        $currentYear = date('Y');
+        $nextYear = $currentYear + 1;
+        $this->report_year = "{$currentYear}-{$nextYear}";
+        $this->report_month = date('m');
     }
-
-    $this->report_month = date('m');
-}
-
 
     public function updated($property)
     {
@@ -64,7 +49,9 @@ class BFSU extends Component
 
     public function render()
     {
-        return view('livewire.department.b-f-s-u', [
+        if(Auth::user()->role == 'executive'|| Auth::user()->role == 'admin')
+        {
+            return view('livewire.department.b-f-s-u', [
             'disbursements' => $this->getDisbursements(),
             'disbursementTotals' => $this->getDisbursementTotals(),
             'months' => $this->getMonths(),
@@ -72,41 +59,23 @@ class BFSU extends Component
             'budget' => $this->getBFSUBudget(),
             'remainingBalances' => $this->getRemainingBalances(),
             'school_years' => $this->getSchoolYears()
-        ])->layout('layouts.admin');
+            ])->layout('layouts.admin');
+        }
+        else
+        {
+            abort(403);
+        }
     }
 
     public function getBFSUBudget()
     {
-        if (!$this->school_year) {
-            return [
-                'asset' => 0,
-                'office_supply' => 0,
-                'postage' => 0,
-                'printing' => 0,
-                'reservation' => 0,
-                'student_dev' => 0,
-                'faculty_dev' => 0,
-                'sem_training' => 0,
-                'institutional_mem' => 0,
-                'community_extension' => 0,
-                'total' => 0,
-                'school_year' => 'N/A',
-            ];
-        }
+        $query = BudgetModel::where('department', 'BFSU');
 
-        // Try exact match first
-        $budget = BudgetModel::where('department', 'BFSU')
-            ->where('school_year', $this->school_year)
-            ->orderByDesc('budget_id')
-            ->first();
-
-        // If no exact match, try with trimmed comparison
-        if (!$budget) {
-            $budget = BudgetModel::where('department', 'BFSU')
-                ->whereRaw('TRIM(school_year) = ?', [trim($this->school_year)])
-                ->orderByDesc('budget_id')
-                ->first();
+        if ($this->school_year) {
+            $query->where('school_year', $this->school_year);
         }
+        
+        $budget = $query->first();
 
         if ($budget) {
             return [
@@ -137,7 +106,7 @@ class BFSU extends Component
             'institutional_mem' => 0,
             'community_extension' => 0,
             'total' => 0,
-            'school_year' => $this->school_year,
+            'school_year' => $this->school_year ?: 'N/A',
         ];
     }
 
@@ -148,32 +117,18 @@ class BFSU extends Component
 
         // Apply monthly filter if report type is monthly
         if ($this->report_type === 'monthly' && $this->report_month && $this->report_year) {
-            $yearParts = explode('-', $this->report_year);
-            $startYear = isset($yearParts[0]) ? $yearParts[0] : $this->report_year;
-            
+            $startYear = explode('-', $this->report_year)[0];
             $query->whereYear('date', $startYear)
                   ->whereMonth('date', $this->report_month);
         }
 
         // Apply annual filter if report type is annual
         if ($this->report_type === 'annual' && $this->report_year) {
-            $yearParts = explode('-', $this->report_year);
-            $startYear = isset($yearParts[0]) ? $yearParts[0] : $this->report_year;
-            
+            $startYear = explode('-', $this->report_year)[0];
             $query->whereYear('date', $startYear);
         }
 
-        $disbursements = $query->orderBy('date', 'desc')->get();
-
-        // If school year is selected, filter by derived school year from date
-        if ($this->school_year) {
-            $disbursements = $disbursements->filter(function ($disbursement) {
-                $disbursementSchoolYear = $this->getSchoolYearFromDate($disbursement->date);
-                return $disbursementSchoolYear === $this->school_year;
-            });
-        }
-
-        return $disbursements;
+        return $query->orderBy('date', 'desc')->get();
     }
 
     public function getDisbursementTotals()
@@ -247,65 +202,11 @@ class BFSU extends Component
 
     public function getSchoolYears()
     {
-        // Get school years from BudgetModel
-        $budgetYears = BudgetModel::where('department', 'BFSU')
+        return BudgetModel::where('department', 'BFSU')
             ->distinct()
             ->orderBy('school_year', 'desc')
             ->pluck('school_year')
             ->toArray();
-
-        // Get school years from BudgetRequestModel dates
-        $requestDates = BudgetRequestModel::where('department', 'BFSU')
-            ->where('status', 'approved')
-            ->distinct()
-            ->orderBy('date', 'desc')
-            ->pluck('date')
-            ->toArray();
-
-        $requestYears = [];
-        foreach ($requestDates as $date) {
-            $schoolYear = $this->getSchoolYearFromDate($date);
-            if ($schoolYear && !in_array($schoolYear, $requestYears)) {
-                $requestYears[] = $schoolYear;
-            }
-        }
-
-        // Merge and remove duplicates
-        $allYears = array_unique(array_merge($budgetYears, $requestYears));
-        
-        // If no years found in database, provide current year as default
-        if (empty($allYears)) {
-            $currentYear = date('Y');
-            $nextYear = $currentYear + 1;
-            $allYears = ["{$currentYear}-{$nextYear}"];
-        }
-
-        // Sort descending
-        rsort($allYears);
-
-        return $allYears;
-    }
-
-    /**
-     * Derive school year from date
-     * Assumes school year runs from August to July
-     */
-    private function getSchoolYearFromDate($date)
-    {
-        if (!$date) return null;
-
-        $year = date('Y', strtotime($date));
-        $month = date('m', strtotime($date));
-
-        // If month is August (8) or later, it's the start of the school year
-        if ($month >= 8) {
-            $nextYear = $year + 1;
-            return "{$year}-{$nextYear}";
-        } else {
-            // If month is January-July, it's the second half of the previous school year
-            $prevYear = $year - 1;
-            return "{$prevYear}-{$year}";
-        }
     }
 
     public function getMonths()
@@ -331,8 +232,8 @@ class BFSU extends Component
         $currentYear = date('Y');
         $years = [];
         
-        // Generate past, current, and future school years
-        for ($i = -5; $i <= 10; $i++) {
+        // Generate current school year and future school years
+        for ($i = 0; $i <= 200; $i++) {
             $startYear = $currentYear + $i;
             $endYear = $startYear + 1;
             $schoolYear = "{$startYear}-{$endYear}";
@@ -344,27 +245,29 @@ class BFSU extends Component
 
     public function generatePDF()
     {
-        if (!$this->school_year) {
-            session()->flash('error', 'Please select a School Year to generate the report.');
-            return;
-        }
-
         $budget = $this->getBFSUBudget();
         $disbursements = $this->getDisbursements();
         $disbursementTotals = $this->getDisbursementTotals();
         $remainingBalances = $this->getRemainingBalances();
 
-        if ($this->report_type === 'monthly') {
-            if (!$this->report_month) {
-                session()->flash('error', 'Please select a month for the monthly report.');
-                return;
+        if ($this->school_year) {
+            if ($this->report_type === 'monthly') {
+                $monthName = $this->getMonths()[$this->report_month] ?? 'Unknown';
+                $reportTitle = "BFSU Budget Report - {$monthName} {$this->report_year} (School Year: {$this->school_year})";
+                $filename = "bfsu-budget-report-{$this->school_year}-{$this->report_month}-{$this->report_year}.pdf";
+            } else {
+                $reportTitle = "BFSU Annual Budget Report - School Year {$this->school_year}";
+                $filename = "bfsu-annual-budget-report-{$this->school_year}.pdf";
             }
-            $monthName = $this->getMonths()[$this->report_month] ?? 'Unknown';
-            $reportTitle = "BFSU Budget Report - {$monthName} {$this->report_year} (School Year: {$this->school_year})";
-            $filename = "bfsu-budget-report-{$this->school_year}-{$this->report_month}.pdf";
         } else {
-            $reportTitle = "BFSU Annual Budget Report - School Year {$this->school_year}";
-            $filename = "bfsu-annual-budget-report-{$this->school_year}.pdf";
+            if ($this->report_type === 'monthly') {
+                $monthName = $this->getMonths()[$this->report_month] ?? 'Unknown';
+                $reportTitle = "BFSU Budget Report - {$monthName} {$this->report_year}";
+                $filename = "bfsu-budget-report-{$this->report_month}-{$this->report_year}.pdf";
+            } else {
+                $reportTitle = "BFSU Annual Budget Report - {$this->report_year}";
+                $filename = "bfsu-annual-budget-report-{$this->report_year}.pdf";
+            }
         }
 
         $data = [
@@ -381,7 +284,7 @@ class BFSU extends Component
         ];
 
         try {
-            $pdf = Pdf::loadView('pdf.bfsu-budget-report', $data)
+            $pdf = Pdf::loadView('pdf.department-budget-report', $data)
                     ->setPaper('a4', 'landscape')
                     ->setOption('defaultFont', 'Arial');
 

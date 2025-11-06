@@ -32,10 +32,12 @@ class BudgetRequestModel extends Model
         'transaction_purpose',
         'status',
         'transmittal_id',
+        'items_json',
     ];
     
     protected $casts = [
      'total' => 'float',
+     'items_json' => 'array',
     ];
 
     public function transmittal()
